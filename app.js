@@ -28,22 +28,27 @@
 
   // --- Base de Conhecimento: Domínios Oficiais Confiáveis ---
   const OFFICIAL_BRANDS = [
-    { name: 'Nubank', keywords: ['nubank', 'nuconta'], domains: ['nubank.com.br'] },
-    { name: 'Itaú', keywords: ['itau', 'itaú'], domains: ['itau.com.br'] },
-    { name: 'Bradesco', keywords: ['bradesco'], domains: ['bradesco.com.br', 'banco.bradesco'] },
-    { name: 'Banco do Brasil', keywords: ['bancodobrasil', 'bb'], domains: ['bb.com.br'] },
-    { name: 'Caixa Econômica', keywords: ['caixa', 'caixatem'], domains: ['caixa.gov.br'] },
-    { name: 'Santander', keywords: ['santander'], domains: ['santander.com.br'] },
-    { name: 'Banco Inter', keywords: ['bancointer'], domains: ['inter.co', 'bancointer.com.br'] },
-    { name: 'Gov.br / Governo Federal', keywords: ['govbr', 'receitafederal', 'meuinss', 'desenrola', 'serasa'], domains: ['gov.br', 'serasa.com.br'] },
-    { name: 'Correios', keywords: ['correios', 'sedex', 'pac'], domains: ['correios.com.br'] },
-    { name: 'Mercado Livre / Mercado Pago', keywords: ['mercadolivre', 'mercadopago'], domains: ['mercadolivre.com.br', 'mercadopago.com.br'] },
-    { name: 'Shopee', keywords: ['shopee'], domains: ['shopee.com.br'] },
-    { name: 'Amazon', keywords: ['amazon'], domains: ['amazon.com.br', 'amazon.com'] },
-    { name: 'Magazine Luiza', keywords: ['magalu', 'magazineluiza'], domains: ['magazineluiza.com.br', 'magalu.com'] },
-    { name: 'Instagram', keywords: ['instagram'], domains: ['instagram.com'] },
-    { name: 'WhatsApp', keywords: ['whatsapp'], domains: ['whatsapp.com', 'wa.me'] },
-    { name: 'Google', keywords: ['google'], domains: ['google.com', 'google.com.br'] }
+    { name: 'Nubank', keywords: ['nubank', 'nuconta'], textKeywords: ['nubank', 'nuconta'], domains: ['nubank.com.br'] },
+    { name: 'Itaú', keywords: ['itau', 'itaú'], textKeywords: ['banco itau', 'banco itaú', 'itaú unibanco'], domains: ['itau.com.br'] },
+    { name: 'Bradesco', keywords: ['bradesco'], textKeywords: ['bradesco'], domains: ['bradesco.com.br', 'banco.bradesco'] },
+    { name: 'Banco do Brasil', keywords: ['bancodobrasil', 'bb-'], textKeywords: ['banco do brasil'], domains: ['bb.com.br'] },
+    { name: 'Caixa Econômica', keywords: ['caixa', 'caixatem'], textKeywords: ['caixa econômica', 'caixa economica', 'caixa tem'], domains: ['caixa.gov.br'] },
+    { name: 'Santander', keywords: ['santander'], textKeywords: ['santander'], domains: ['santander.com.br'] },
+    { name: 'Banco Inter', keywords: ['bancointer'], textKeywords: ['banco inter'], domains: ['inter.co', 'bancointer.com.br'] },
+    {
+      name: 'Gov.br / Receita Federal',
+      keywords: ['govbr', 'portalgov', 'govofc', 'gov-br', 'govfederal', 'receita', 'pgfn', 'fazenda', 'meuinss', 'regularize', 'dividaativa', 'desenrola', 'detran', 'serasa'],
+      textKeywords: ['gov.br', 'governo federal', 'receita federal', 'dívida ativa', 'divida ativa', 'programa regularize', 'pgfn', 'meu inss', 'detran'],
+      domains: ['gov.br', 'serasa.com.br']
+    },
+    { name: 'Correios', keywords: ['correios', 'sedex', 'pac-'], textKeywords: ['correios', 'alfândega', 'alfandega'], domains: ['correios.com.br'] },
+    { name: 'Mercado Livre / Mercado Pago', keywords: ['mercadolivre', 'mercadopago'], textKeywords: ['mercado livre', 'mercado pago'], domains: ['mercadolivre.com.br', 'mercadopago.com.br'] },
+    { name: 'Shopee', keywords: ['shopee'], textKeywords: ['shopee'], domains: ['shopee.com.br'] },
+    { name: 'Amazon', keywords: ['amazon'], textKeywords: ['amazon'], domains: ['amazon.com.br', 'amazon.com'] },
+    { name: 'Magazine Luiza', keywords: ['magalu', 'magazineluiza'], textKeywords: ['magazine luiza', 'magalu'], domains: ['magazineluiza.com.br', 'magalu.com'] },
+    { name: 'Instagram', keywords: ['instagram'], textKeywords: [], domains: ['instagram.com'] },
+    { name: 'WhatsApp', keywords: ['whatsapp'], textKeywords: [], domains: ['whatsapp.com', 'wa.me'] },
+    { name: 'Google', keywords: ['google'], textKeywords: [], domains: ['google.com', 'google.com.br'] }
   ];
 
   const SUSPICIOUS_TLDS = [
@@ -128,12 +133,36 @@
       detail: 'Aparelhos caros por preços muito abaixo do mercado e exigência de pagamento antecipado apenas por PIX são marcas registradas de perfis falsos.'
     },
     {
+      id: 'fake_gov_divida_ativa',
+      category: 'Falsa Cobrança Gov.br / Receita Federal / Dívida Ativa',
+      weight: 58,
+      regex: /(d[ií]vida ativa( da uni[aã]o)?|a[cç][aã]o de cobran[cç]a.{0,40}cpf|pend[eê]ncias em seu nome|programa regularize|bloqueio de valores em suas contas|bloqueio.{0,25}contas? banc[aá]rias?|prezado\(?a?\)?\s*contribuinte|regulariza[cç][aã]o.{0,30}(cpf|cnpj|mei)|cancelamento do (seu )?(cpf|cnpj|mei)|sisbajud|penhora online)/i,
+      title: 'Golpe da Falsa Dívida Ativa / Receita Federal / Gov.br',
+      detail: 'A Receita Federal, a PGFN e o Governo Federal NUNCA enviam cobranças de Dívida Ativa ou links de regularização pelo WhatsApp ou SMS ameaçando bloqueio de contas bancárias.'
+    },
+    {
+      id: 'fake_whatsapp_business_recent',
+      category: 'Conta Comercial Falsa no WhatsApp',
+      weight: 40,
+      regex: /(conta comercial[\s\S]{0,60}cadastrada\s+h[aá]\s+(um\s+m[eê]s|1\s+m[eê]s|\d+\s+dias?|uma\s+semana|duas\s+semanas|pouco\s+tempo)|conta comercial[\s\S]{0,120}(gov\.br|governo federal|receita federal|d[ií]vida ativa|correios|banco central))/i,
+      title: 'Conta comercial recém-criada no WhatsApp simulando órgão oficial',
+      detail: 'No print consta "Conta comercial cadastrada há pouco tempo" — golpistas usam números descartáveis com logotipo do governo ou bancos para enganar vítimas.'
+    },
+    {
+      id: 'fake_detran_cnh_cartorio',
+      category: 'Falsa Suspensão de CNH / Cartório / Multa',
+      weight: 48,
+      regex: /((suspens[aã]o|cassa[cç][aã]o|bloqueio) da (sua )?cnh|processo administrativo.{0,25}cnh|protesto em cart[oó]rio|t[ií]tulo protestado|guia das.{0,25}(atraso|vencida|regularize))/i,
+      title: 'Golpe de falsa suspensão de CNH, MEI ou protesto em cartório',
+      detail: 'Mensagens com alertas alarmantes sobre CNH, MEI ou protesto em cartório levando a links externos são golpes recorrentes para cobrar taxas falsas via PIX.'
+    },
+    {
       id: 'urgency_pressure',
       category: 'Gatilho Psicológico de Urgência / Ameaça',
-      weight: 22,
-      regex: /(bloqueio imediato do seu cpf|[uú]ltimo aviso antes do bloqueio|sua conta ser[aá] encerrada hoje|pague nos pr[oó]ximos \d+ minutos|intima[cç][aã]o judicial urgente|mandado de bloqueio)/i,
-      title: 'Pressão Psicológica e Falsa Urgência',
-      detail: 'O texto usa medo ou pressa extrema para impedir que você pare, pense e confira a informação em um canal oficial.'
+      weight: 26,
+      regex: /(aten[cç][aã]o necess[aá]ria|bloqueio imediato do seu cpf|falta de regulariza[cç][aã]o pode levar ao bloqueio|evite o bloqueio|[uú]ltimo aviso antes do bloqueio|sua conta ser[aá] encerrada hoje|pague nos pr[oó]ximos \d+ minutos|intima[cç][aã]o judicial urgente|mandado de bloqueio|descontos? de at[eé] \d+\s*(%|por cento))/i,
+      title: 'Pressão Psicológica, Ameaça de Bloqueio ou Desconto Isca',
+      detail: 'O texto combina medo de bloqueio financeiro com urgência ou descontos altos para fazer você clicar no link sem checar os canais oficiais.'
     },
     {
       id: 'prize_gov_benefit',
@@ -555,7 +584,11 @@
   // MOTOR HEURÍSTICO DE CIBERSEGURANÇA (CAMADA 1 - INSTANTÂNEA)
   // ==========================================================================
   function analyzeHeuristics(rawText, category, channel, profileFlags) {
-    const text = rawText.trim();
+    // Une URLs quebradas em duas linhas por OCR (ex: https://site.com/caminho\n-extra/consulta.html)
+    const normalizedText = rawText
+      .trim()
+      .replace(/(https?:\/\/[^\s]+)\r?\n\s*([\/\-?&=a-z0-9._~%]+)/gi, '$1$2');
+    const text = normalizedText;
     const lower = text.toLowerCase();
     let score = 0;
     const signals = [];
@@ -565,6 +598,7 @@
     // 1. Extração de URLs e Domínios
     const urlRegex = /(?:https?:\/\/[^\s"'<>]+)|(?:\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|br|org|net|gov|edu|io|co|xyz|top|click|site|online|shop|vip|loan|win|icu|buzz|club|work|info|app|dev|me|ly|at|gy|ai|tk|ml|ga|cf)(?:\/[^\s"'<>]*)?)/gi;
     const rawUrls = text.match(urlRegex) || [];
+    const extractedHosts = [];
 
     rawUrls.forEach((rawUrl) => {
       const cleanUrl = rawUrl.replace(/[.,;!?)]+$/, '');
@@ -577,6 +611,8 @@
 
       const hostname = parsedUrl.hostname.toLowerCase().replace(/^www\./, '');
       const pathname = parsedUrl.pathname.toLowerCase();
+      const hostAndPath = `${hostname}${pathname}`;
+      extractedHosts.push({ hostname, pathname, cleanUrl });
       entities.push({ type: 'Link / Domínio', value: cleanUrl });
 
       // 1a. Verifica se usa HTTP sem criptografia explícito
@@ -623,26 +659,38 @@
         });
       }
 
-      // 1e. Verifica Falsificação de Marca (Typosquatting / Impersonation)
+      // 1e. Verifica Falsificação de Marca / Governo (no domínio ou caminho!)
       let isOfficialDomain = false;
+      let brandImpersonated = false;
       OFFICIAL_BRANDS.forEach((brand) => {
         const matchesOfficial = brand.domains.some((d) => hostname === d || hostname.endsWith(`.${d}`));
         if (matchesOfficial) {
           isOfficialDomain = true;
         } else {
-          // O nome da marca está no hostname ou caminho mas o domínio NÃO é o oficial!
-          const mentionsBrandInHost = brand.keywords.some((kw) => hostname.includes(kw));
-          if (mentionsBrandInHost) {
-            score += 58;
+          const mentionsBrandInUrl = brand.keywords.some((kw) => hostAndPath.includes(kw));
+          if (mentionsBrandInUrl && !brandImpersonated) {
+            brandImpersonated = true;
+            score += 62;
             detectedCategories.add(`Site Falso Imitando ${brand.name}`);
             signals.push({
               severity: 'danger',
-              title: `Falsificação de marca detectada: "${hostname}" NÃO é o site oficial de ${brand.name}`,
-              detail: `O domínio usa o nome "${brand.name}" para enganar, mas o endereço oficial verdadeiro é ${brand.domains.join(' ou ')}.`
+              title: `Site Falso detectado: "${hostname}" NÃO é o portal oficial de ${brand.name}`,
+              detail: `O link imita "${brand.name}", mas o endereço oficial verdadeiro termina em ${brand.domains.join(' ou ')}.`
             });
           }
         }
       });
+
+      // 1e-bis. Qualquer domínio com "gov" que NÃO termine em ".gov.br"
+      if (!isOfficialDomain && !brandImpersonated && /gov/i.test(hostname) && !hostname.endsWith('.gov.br')) {
+        score += 65;
+        detectedCategories.add('Site Falso Imitando Governo (.gov.br)');
+        signals.push({
+          severity: 'danger',
+          title: `Domínio falso de Governo: "${hostname}" não termina em ".gov.br"`,
+          detail: 'Todo portal oficial do Governo Federal no Brasil usa exclusivamente a terminação ".gov.br". Links ".com" imitando o governo são golpes.'
+        });
+      }
 
       // 1f. Excesso de hífens no domínio (ex: atendimento-seguro-cliente-br.com)
       const hyphenCount = (hostname.match(/-/g) || []).length;
@@ -664,6 +712,33 @@
         });
       }
     });
+
+    // 1h. Regra cruzada: Texto cita instituição/governo famoso, mas contém link para domínio NÃO oficial!
+    if (extractedHosts.length > 0) {
+      OFFICIAL_BRANDS.forEach((brand) => {
+        if (!brand.textKeywords || brand.textKeywords.length === 0) return;
+        const textMentionsBrand = brand.textKeywords.some((tk) => lower.includes(tk));
+        if (!textMentionsBrand) return;
+
+        const unofficialLinks = extractedHosts.filter(
+          (h) => !brand.domains.some((d) => h.hostname === d || h.hostname.endsWith(`.${d}`))
+        );
+        if (unofficialLinks.length > 0) {
+          const alreadyFlagged = signals.some(
+            (s) => s.severity === 'danger' && s.title.includes(unofficialLinks[0].hostname)
+          );
+          if (!alreadyFlagged) {
+            score += 58;
+            detectedCategories.add(`Golpe Imitando ${brand.name}`);
+            signals.push({
+              severity: 'danger',
+              title: `Mensagem cita "${brand.name}", mas envia link externo falso ("${unofficialLinks[0].hostname}")`,
+              detail: `O endereço oficial de ${brand.name} é ${brand.domains.join(' ou ')}. Nunca informe CPF ou dados em domínios diferentes.`
+            });
+          }
+        }
+      });
+    }
 
     // 2. Verifica Arquivos Maliciosos / Vírus (.apk, .exe, .scr, .bat, etc.)
     DANGEROUS_EXTENSIONS.forEach((item) => {
@@ -822,6 +897,17 @@
   function buildPersonalizedTips(score, categories, hasUrls, channel) {
     const tips = [];
     const catStr = categories.join(' ').toLowerCase();
+
+    if (catStr.includes('gov') || catStr.includes('receita') || catStr.includes('dívida ativa')) {
+      tips.push({
+        title: 'A Receita Federal e o Gov.br nunca cobram por WhatsApp',
+        desc: 'Para verificar se existe qualquer pendência real no seu CPF, digite você mesmo gov.br ou regularize.pgfn.gov.br no navegador. Jamais clique em links ".com".'
+      });
+      tips.push({
+        title: 'Bloqueie e denuncie o número no WhatsApp',
+        desc: 'Toque no botão "Bloquear" na conversa para impedir novas tentativas e alertar o WhatsApp sobre a conta fraudulenta.'
+      });
+    }
 
     if (catStr.includes('vírus') || catStr.includes('malware') || catStr.includes('remoto')) {
       tips.push({
@@ -1047,7 +1133,11 @@
             return {
               aiVerdict: data.aiVerdict,
               aiScore: typeof data.riskScore === 'number' ? data.riskScore : null,
+              threatCategory: data.threatCategory || null,
+              headline: data.headline || null,
+              signals: Array.isArray(data.signals) ? data.signals : [],
               extraTip: data.extraTip || null,
+              tips: Array.isArray(data.tips) ? data.tips : [],
               engineName: data.engine || 'Cloudflare Workers AI'
             };
           }
@@ -1061,18 +1151,24 @@
     if ((mode === 'gemini' || mode === 'auto') && state.aiConfig.geminiKey) {
       try {
         const hasImage = Boolean(imagePayload && imagePayload.base64);
-        const prompt = `Você é um especialista brasileiro em cibersegurança e prevenção a fraudes financeiras (Escudo Digital).
+        const prompt = `Você é o motor PRINCIPAL de cibersegurança do aplicativo brasileiro "Escudo Digital".
 Analise o conteúdo ${hasImage ? 'e o PRINT DE TELA anexado ' : ''}recebido pelo usuário (categoria: ${category}):
 """
 ${rawText || '(Apenas imagem/print enviado — analise todo texto e sinais visuais da imagem)'}
 """
-${hasImage ? 'Observe também indícios visuais na imagem: comprovante PIX adulterado, selo verificado falso, layout falsificado de banco/Correios, números desconhecidos pedindo PIX ou links suspeitos.' : ''}
-O motor heurístico preliminar calculou ${heuristicResult.score}% de risco (${heuristicResult.threatCategory}).
+${hasImage ? 'Observe também indícios visuais no print: logotipo falso do gov.br/banco em conta comercial recente de WhatsApp, link ".com" se passando por governo (que só usa .gov.br), comprovante PIX adulterado, selo verificado falso, ou pressão psicológica.' : ''}
 Responda ESTRITAMENTE em JSON válido com as chaves:
 {
-  "riskScore": (número de 0 a 100),
+  "riskScore": (número de 0 a 100 — acima de 75 para golpes claros),
+  "threatCategory": "(nome curto do golpe, ex: Falsa Cobrança Gov.br / Phishing)",
+  "headline": "(frase direta de 1 linha sobre o veredito)",
   "aiVerdict": "(explicação clara, amigável e direta em português de até 3 frases sobre por que é ou não golpe/vírus)",
-  "extraTip": { "title": "(título curto de uma dica prática)", "desc": "(descrição prática de como se prevenir)" }
+  "signals": [
+    { "severity": "danger", "title": "(sinal encontrado)", "detail": "(breve explicação)" }
+  ],
+  "tips": [
+    { "title": "(o que fazer agora)", "desc": "(orientação prática curta)" }
+  ]
 }`;
 
         const parts = [{ text: prompt }];
@@ -1103,7 +1199,11 @@ Responda ESTRITAMENTE em JSON válido com as chaves:
             return {
               aiVerdict: parsed.aiVerdict,
               aiScore: typeof parsed.riskScore === 'number' ? parsed.riskScore : null,
+              threatCategory: parsed.threatCategory || null,
+              headline: parsed.headline || null,
+              signals: Array.isArray(parsed.signals) ? parsed.signals : [],
               extraTip: parsed.extraTip || null,
+              tips: Array.isArray(parsed.tips) ? parsed.tips : [],
               engineName: hasImage ? 'Google Gemini Vision AI' : 'Google Gemini AI'
             };
           }
@@ -1199,19 +1299,49 @@ Responda ESTRITAMENTE em JSON válido com as chaves:
     ]);
 
     if (aiResponse) {
+      // IA (Gemini / Cloudflare AI) atua como resultado principal, mantendo segurança máxima com as regras locais
       result.aiVerdict = aiResponse.aiVerdict;
       result.aiEngineName = aiResponse.engineName;
+
       if (aiResponse.aiScore !== null) {
-        result.score = Math.round(Math.max(result.score, (result.score * 0.5) + (aiResponse.aiScore * 0.5)));
+        result.score = Math.min(99, Math.max(5, Math.round(Math.max(aiResponse.aiScore, result.score))));
         if (result.score >= 60) {
           result.level = 'high';
           result.levelLabel = 'ALTO RISCO • PROVÁVEL GOLPE!';
+          result.headline = aiResponse.headline || 'Perigo! Forte indício de golpe ou arquivo malicioso.';
+          result.subheadline = 'Pare agora: não clique em links, não informe dados e não faça transferências.';
         } else if (result.score >= 25) {
           result.level = 'warn';
           result.levelLabel = 'ATENÇÃO • SINAIS SUSPEITOS';
+          result.headline = aiResponse.headline || 'Cuidado! Encontramos sinais suspeitos.';
+          result.subheadline = 'Confirme em um canal oficial independente antes de prosseguir.';
+        } else {
+          result.level = 'safe';
+          result.levelLabel = 'BAIXO RISCO';
+          result.headline = aiResponse.headline || 'Aparentemente seguro, mas mantenha os cuidados básicos.';
         }
       }
-      if (aiResponse.extraTip && aiResponse.extraTip.title) {
+
+      if (aiResponse.threatCategory) {
+        result.threatCategory = aiResponse.threatCategory;
+      }
+
+      if (aiResponse.signals && aiResponse.signals.length > 0) {
+        const cleanedAiSignals = aiResponse.signals
+          .filter((s) => s && s.title)
+          .map((s) => ({
+            severity: ['danger', 'warning', 'safe'].includes(s.severity) ? s.severity : 'warning',
+            title: s.title,
+            detail: s.detail || ''
+          }));
+        // Remove mensagem genérica "nenhum padrão detectado" quando a IA encontra sinais reais
+        const keptLocal = result.signals.filter((s) => s.severity !== 'safe' || result.score < 25);
+        result.signals = [...cleanedAiSignals, ...keptLocal].slice(0, 6);
+      }
+
+      if (aiResponse.tips && aiResponse.tips.length > 0) {
+        result.tips = aiResponse.tips.filter((t) => t && t.title).slice(0, 3);
+      } else if (aiResponse.extraTip && aiResponse.extraTip.title) {
         result.tips.unshift(aiResponse.extraTip);
         result.tips = result.tips.slice(0, 3);
       }

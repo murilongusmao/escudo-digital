@@ -1,9 +1,9 @@
 /**
  * ============================================================================
  * CLOUDFLARE PAGES FUNCTION / WORKER — /api/analyze
- * Suporta análise de TEXTO e PRINT DE TELA (imagem base64) usando:
- * 1) Cloudflare Workers AI (Llama 3.2 Vision / Llama 3.1)
- * 2) Google Gemini 2.5 Flash Multimodal (via GEMINI_API_KEY)
+ * Prioriza Google Gemini 2.5 Flash Multimodal (via secret GEMINI_API_KEY
+ * configurado com segurança na Cloudflare — nunca exposto no navegador!)
+ * e mantém fallback para Cloudflare Workers AI.
  * ============================================================================
  */
 
@@ -21,10 +21,9 @@ export async function onRequestOptions() {
 export async function onRequestPost(context) {
   try {
     const body = await context.request.json();
-    const text = (body.text || '').trim().slice(0, 3000);
+    const text = (body.text || '').trim().slice(0, 3500);
     const category = body.category || 'auto';
-    const channel = body.channel || 'Qualquer canal';
-    const heuristicScore = typeof body.heuristicScore === 'number' ? body.heuristicScore : 50;
+    const heuristicScore = typeof body.heuristicScore === 'number' ? body.heuristicScore : 0;
     const imageBase64 = typeof body.imageBase64 === 'string' && body.imageBase64.length < 4_500_000
       ? body.imageBase64
       : null;
@@ -37,92 +36,33 @@ export async function onRequestPost(context) {
       );
     }
 
-    const systemPrompt = `Você é o motor de IA de cibersegurança do aplicativo brasileiro "Escudo Digital".
-Sua missão é proteger cidadãos contra golpes de PIX, links falsos (phishing), arquivos com vírus (.apk, .exe), falsas centrais de banco, falsos parentes no WhatsApp, comprovantes adulterados e lojas falsas no Instagram.
-Responda SEMPRE em JSON puro com o formato:
+    const systemPrompt = `Você é o motor PRINCIPAL de cibersegurança do aplicativo brasileiro "Escudo Digital".
+Sua missão é proteger cidadãos brasileiros contra golpes de WhatsApp, SMS, PIX, links falsos (phishing), arquivos com vírus (.apk, .exe), falsas cobranças do Gov.br / Receita Federal / Dívida Ativa / Programa Regularize / Correios / Detran, falsas centrais de banco, comprovantes adulterados e lojas falsas em redes sociais.
+Regras críticas de detecção:
+- Órgãos do governo brasileiro usam APENAS domínios terminados em ".gov.br" e NUNCA cobram dívidas ou ameaçam bloqueio de contas por WhatsApp.
+- Contas comerciais recém-cadastradas no WhatsApp se passando por governo ou banco são golpe.
+Responda SEMPRE em JSON puro válido:
 {
   "riskScore": 0 a 100,
-  "aiVerdict": "Explicação curta, acolhedora e direta em português (máximo 3 frases) explicando o risco encontrado.",
-  "extraTip": {
-    "title": "Título curto da recomendação principal",
-    "desc": "Orientação prática do que a pessoa deve fazer agora para não cair no golpe."
-  }
+  "threatCategory": "Nome curto do golpe ou verificação",
+  "headline": "Frase direta de 1 linha com o veredito",
+  "aiVerdict": "Explicação clara, acolhedora e direta em português (máximo 3 frases) sobre o risco encontrado.",
+  "signals": [
+    { "severity": "danger" | "warning" | "safe", "title": "Sinal identificado", "detail": "Explicação curta" }
+  ],
+  "tips": [
+    { "title": "O que fazer agora", "desc": "Orientação prática curta" }
+  ]
 }`;
 
     const userPrompt = `Categoria: ${category} | Score Heurístico Preliminar: ${heuristicScore}%
-${imageBase64 ? 'O usuário anexou um PRINT DE TELA. Analise tanto o texto quanto indícios visuais de fraude (comprovante adulterado, tela falsa de banco, selo falso, etc.).' : ''}
-Conteúdo textual (digitado ou lido via OCR):
+${imageBase64 ? 'O usuário enviou um PRINT DE TELA. Examine tanto o texto quanto os detalhes visuais da imagem (logotipo, conta comercial recente, URL falsa, layout).' : ''}
+Texto fornecido/OCR:
 """
 ${text || '(Apenas imagem/print enviado)'}
 """`;
 
-    // 1. Cloudflare Workers AI (env.AI)
-    if (context.env && context.env.AI) {
-      // 1a. Se houver print anexado, tenta modelo multimodal de visão
-      if (imageBase64) {
-        try {
-          const visionResp = await context.env.AI.run('@cf/meta/llama-3.2-11b-vision-instruct', {
-            messages: [
-              { role: 'system', content: systemPrompt },
-              {
-                role: 'user',
-                content: [
-                  { type: 'text', text: userPrompt },
-                  { type: 'image_url', image_url: { url: `data:${imageMimeType};base64,${imageBase64}` } }
-                ]
-              }
-            ],
-            max_tokens: 350,
-            temperature: 0.2
-          });
-
-          const rawVision = visionResp?.response || '';
-          const jsonMatch = rawVision.match(/\{[\s\S]*\}/);
-          if (jsonMatch) {
-            const parsed = JSON.parse(jsonMatch[0]);
-            return new Response(
-              JSON.stringify({
-                riskScore: parsed.riskScore,
-                aiVerdict: parsed.aiVerdict,
-                extraTip: parsed.extraTip,
-                engine: 'Cloudflare Workers AI (Llama 3.2 Vision)'
-              }),
-              { status: 200, headers: CORS_HEADERS }
-            );
-          }
-        } catch (_) {
-          // Cai para o modelo textual usando o texto OCR
-        }
-      }
-
-      if (text) {
-        const aiResp = await context.env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt }
-          ],
-          max_tokens: 350,
-          temperature: 0.2
-        });
-
-        const rawText = aiResp?.response || '';
-        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-        if (jsonMatch) {
-          const parsed = JSON.parse(jsonMatch[0]);
-          return new Response(
-            JSON.stringify({
-              riskScore: parsed.riskScore,
-              aiVerdict: parsed.aiVerdict,
-              extraTip: parsed.extraTip,
-              engine: 'Cloudflare Workers AI (Llama 3.1)'
-            }),
-            { status: 200, headers: CORS_HEADERS }
-          );
-        }
-      }
-    }
-
-    // 2. Google Gemini API Multimodal (GEMINI_API_KEY)
+    // 1. PRIORIDADE: Google Gemini 2.5 Flash Multimodal (via Secret GEMINI_API_KEY na Cloudflare)
     if (context.env && context.env.GEMINI_API_KEY) {
       const parts = [{ text: `${systemPrompt}\n\n${userPrompt}` }];
       if (imageBase64) {
@@ -140,7 +80,7 @@ ${text || '(Apenas imagem/print enviado)'}
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ parts }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.15 }
         })
       });
 
@@ -152,11 +92,12 @@ ${text || '(Apenas imagem/print enviado)'}
           return new Response(
             JSON.stringify({
               riskScore: parsed.riskScore,
+              threatCategory: parsed.threatCategory,
+              headline: parsed.headline,
               aiVerdict: parsed.aiVerdict,
-              extraTip: parsed.extraTip,
-              engine: imageBase64
-                ? 'Cloudflare Edge + Gemini Vision AI'
-                : 'Cloudflare Edge + Google Gemini AI'
+              signals: parsed.signals || [],
+              tips: parsed.tips || [],
+              engine: imageBase64 ? 'Google Gemini Vision (Cloudflare)' : 'Google Gemini AI (Cloudflare)'
             }),
             { status: 200, headers: CORS_HEADERS }
           );
@@ -164,7 +105,66 @@ ${text || '(Apenas imagem/print enviado)'}
       }
     }
 
-    // 3. Resposta Edge padrão quando nenhum binding de nuvem está ativo
+    // 2. Fallback: Cloudflare Workers AI (env.AI)
+    if (context.env && context.env.AI) {
+      if (imageBase64) {
+        try {
+          const visionResp = await context.env.AI.run('@cf/meta/llama-3.2-11b-vision-instruct', {
+            messages: [
+              { role: 'system', content: systemPrompt },
+              {
+                role: 'user',
+                content: [
+                  { type: 'text', text: userPrompt },
+                  { type: 'image_url', image_url: { url: `data:${imageMimeType};base64,${imageBase64}` } }
+                ]
+              }
+            ],
+            max_tokens: 450,
+            temperature: 0.2
+          });
+
+          const rawVision = visionResp?.response || '';
+          const jsonMatch = rawVision.match(/\{[\s\S]*\}/);
+          if (jsonMatch) {
+            const parsed = JSON.parse(jsonMatch[0]);
+            return new Response(
+              JSON.stringify({
+                ...parsed,
+                engine: 'Cloudflare Workers AI (Llama 3.2 Vision)'
+              }),
+              { status: 200, headers: CORS_HEADERS }
+            );
+          }
+        } catch (_) {}
+      }
+
+      if (text) {
+        const aiResp = await context.env.AI.run('@cf/meta/llama-3.1-8b-instruct', {
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt }
+          ],
+          max_tokens: 450,
+          temperature: 0.2
+        });
+
+        const rawText = aiResp?.response || '';
+        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          const parsed = JSON.parse(jsonMatch[0]);
+          return new Response(
+            JSON.stringify({
+              ...parsed,
+              engine: 'Cloudflare Workers AI (Llama 3.1)'
+            }),
+            { status: 200, headers: CORS_HEADERS }
+          );
+        }
+      }
+    }
+
+    // 3. Resposta padrão quando nenhuma chave de nuvem está configurada
     return new Response(
       JSON.stringify({
         riskScore: heuristicScore,
