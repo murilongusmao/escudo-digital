@@ -22,6 +22,7 @@
       geminiKey: localStorage.getItem('ed_gemini_key') || ''
     },
     lastResult: null,
+    attachedPrint: null, // { name, dataUrl, base64, mimeType, ocrText }
     history: JSON.parse(localStorage.getItem('ed_history') || '[]')
   };
 
@@ -185,6 +186,13 @@
     profileExtraFields: document.getElementById('profileExtraFields'),
     scamInput: document.getElementById('scamInput'),
     inputLabel: document.getElementById('inputLabel'),
+    btnUploadPrint: document.getElementById('btnUploadPrint'),
+    printFileInput: document.getElementById('printFileInput'),
+    printPreviewBox: document.getElementById('printPreviewBox'),
+    printPreviewImg: document.getElementById('printPreviewImg'),
+    printFileName: document.getElementById('printFileName'),
+    printStatusText: document.getElementById('printStatusText'),
+    btnRemovePrint: document.getElementById('btnRemovePrint'),
     btnPaste: document.getElementById('btnPaste'),
     btnClear: document.getElementById('btnClear'),
     btnAnalyze: document.getElementById('btnAnalyze'),
@@ -316,6 +324,42 @@
       });
     });
 
+    // Enviar Print da Galeria / Câmera
+    if (els.btnUploadPrint && els.printFileInput) {
+      els.btnUploadPrint.addEventListener('click', () => {
+        els.printFileInput.click();
+      });
+
+      els.printFileInput.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) {
+          await handlePrintFile(file);
+        }
+        els.printFileInput.value = '';
+      });
+    }
+
+    // Permitir colar print direto da área de transferência (Ctrl+V ou colar imagem)
+    els.scamInput.addEventListener('paste', async (e) => {
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type && item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            e.preventDefault();
+            await handlePrintFile(file);
+          }
+          break;
+        }
+      }
+    });
+
+    // Remover Print anexado
+    if (els.btnRemovePrint) {
+      els.btnRemovePrint.addEventListener('click', clearAttachedPrint);
+    }
+
     // Colar da Área de Transferência
     els.btnPaste.addEventListener('click', async () => {
       try {
@@ -333,6 +377,7 @@
     // Limpar
     els.btnClear.addEventListener('click', () => {
       els.scamInput.value = '';
+      clearAttachedPrint();
       resetProfileCheckboxes();
       els.scamInput.focus();
     });
@@ -341,6 +386,7 @@
     if (els.btnNewCheck) {
       els.btnNewCheck.addEventListener('click', () => {
         els.scamInput.value = '';
+        clearAttachedPrint();
         resetProfileCheckboxes();
         els.secResults.classList.add('hidden');
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -867,9 +913,111 @@
   }
 
   // ==========================================================================
+  // LEITURA DE PRINT (COMPRESSÃO CANVAS + OCR TESSERACT.JS SOB DEMANDA)
+  // ==========================================================================
+  function clearAttachedPrint() {
+    state.attachedPrint = null;
+    if (els.printPreviewBox) els.printPreviewBox.classList.add('hidden');
+    if (els.printPreviewImg) els.printPreviewImg.src = '';
+    if (els.printFileInput) els.printFileInput.value = '';
+  }
+
+  async function handlePrintFile(file) {
+    if (!file || !file.type.startsWith('image/')) {
+      alert('Por favor, selecione uma imagem válida (print PNG, JPG ou WEBP).');
+      return;
+    }
+
+    try {
+      const processed = await compressImageForAnalysis(file, 1280, 0.84);
+      state.attachedPrint = {
+        name: file.name || 'Print da conversa',
+        dataUrl: processed.dataUrl,
+        base64: processed.base64,
+        mimeType: processed.mimeType,
+        ocrText: null
+      };
+
+      if (els.printPreviewImg) els.printPreviewImg.src = processed.dataUrl;
+      if (els.printFileName) els.printFileName.textContent = state.attachedPrint.name;
+      if (els.printStatusText) els.printStatusText.textContent = 'Pronto! Toque em Verificar Agora';
+      if (els.printPreviewBox) els.printPreviewBox.classList.remove('hidden');
+    } catch (err) {
+      alert('Não foi possível abrir essa imagem. Tente selecionar outro print.');
+    }
+  }
+
+  function compressImageForAnalysis(file, maxDim, quality) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = reject;
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = reject;
+        img.onload = () => {
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const ratio = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+
+          const mimeType = 'image/jpeg';
+          const dataUrl = canvas.toDataURL(mimeType, quality);
+          const base64 = dataUrl.split(',')[1] || '';
+          resolve({ dataUrl, base64, mimeType });
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  let tesseractLoadPromise = null;
+  function loadTesseractScript() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (tesseractLoadPromise) return tesseractLoadPromise;
+
+    tesseractLoadPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+      script.async = true;
+      script.onload = () => resolve(window.Tesseract);
+      script.onerror = () => {
+        tesseractLoadPromise = null;
+        reject(new Error('Falha ao carregar motor de leitura de imagem (OCR).'));
+      };
+      document.head.appendChild(script);
+    });
+    return tesseractLoadPromise;
+  }
+
+  async function extractTextFromPrint(dataUrl, onProgress) {
+    const Tesseract = await loadTesseractScript();
+    const res = await Tesseract.recognize(dataUrl, 'por', {
+      logger: (m) => {
+        if (onProgress && m && m.status === 'recognizing text' && typeof m.progress === 'number') {
+          onProgress(Math.round(m.progress * 100));
+        }
+      }
+    });
+    return (res && res.data && res.data.text ? res.data.text : '')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
+  // ==========================================================================
   // CAMADA 2: INTEGRAÇÃO COM IA GENERATIVA (CLOUDFLARE WORKERS AI / GEMINI API)
   // ==========================================================================
-  async function queryExternalAI(rawText, category, channel, heuristicResult) {
+  async function queryExternalAI(rawText, category, channel, heuristicResult, imagePayload) {
     const mode = state.aiConfig.mode;
     if (mode === 'local') return null;
 
@@ -877,7 +1025,7 @@
     if (mode === 'cloudflare' || mode === 'auto') {
       try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 6500);
+        const timeoutId = setTimeout(() => controller.abort(), imagePayload ? 14000 : 6500);
         const res = await fetch(state.aiConfig.cfEndpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -885,7 +1033,9 @@
             text: rawText,
             category,
             channel,
-            heuristicScore: heuristicResult.score
+            heuristicScore: heuristicResult.score,
+            imageBase64: imagePayload ? imagePayload.base64 : undefined,
+            imageMimeType: imagePayload ? imagePayload.mimeType : undefined
           }),
           signal: controller.signal
         });
@@ -903,18 +1053,20 @@
           }
         }
       } catch (_) {
-        // Silenciosamente passa para o próximo motor (ex: se estiver no GitHub Pages sem backend)
+        // Silenciosamente passa para o próximo motor
       }
     }
 
-    // 2. Tenta Google Gemini API Direta (se o usuário configurou uma chave)
+    // 2. Tenta Google Gemini API Direta (Multimodal: suporta texto + print!)
     if ((mode === 'gemini' || mode === 'auto') && state.aiConfig.geminiKey) {
       try {
+        const hasImage = Boolean(imagePayload && imagePayload.base64);
         const prompt = `Você é um especialista brasileiro em cibersegurança e prevenção a fraudes financeiras (Escudo Digital).
-Analise o seguinte conteúdo recebido pelo usuário no canal "${channel}" (categoria: ${category}):
+Analise o conteúdo ${hasImage ? 'e o PRINT DE TELA anexado ' : ''}recebido pelo usuário (categoria: ${category}):
 """
-${rawText}
+${rawText || '(Apenas imagem/print enviado — analise todo texto e sinais visuais da imagem)'}
 """
+${hasImage ? 'Observe também indícios visuais na imagem: comprovante PIX adulterado, selo verificado falso, layout falsificado de banco/Correios, números desconhecidos pedindo PIX ou links suspeitos.' : ''}
 O motor heurístico preliminar calculou ${heuristicResult.score}% de risco (${heuristicResult.threatCategory}).
 Responda ESTRITAMENTE em JSON válido com as chaves:
 {
@@ -923,12 +1075,22 @@ Responda ESTRITAMENTE em JSON válido com as chaves:
   "extraTip": { "title": "(título curto de uma dica prática)", "desc": "(descrição prática de como se prevenir)" }
 }`;
 
+        const parts = [{ text: prompt }];
+        if (hasImage) {
+          parts.push({
+            inlineData: {
+              mimeType: imagePayload.mimeType || 'image/jpeg',
+              data: imagePayload.base64
+            }
+          });
+        }
+
         const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.aiConfig.geminiKey)}`;
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
+            contents: [{ parts }],
             generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
           })
         });
@@ -942,7 +1104,7 @@ Responda ESTRITAMENTE em JSON válido com as chaves:
               aiVerdict: parsed.aiVerdict,
               aiScore: typeof parsed.riskScore === 'number' ? parsed.riskScore : null,
               extraTip: parsed.extraTip || null,
-              engineName: 'Google Gemini AI'
+              engineName: hasImage ? 'Google Gemini Vision AI' : 'Google Gemini AI'
             };
           }
         }
@@ -958,13 +1120,14 @@ Responda ESTRITAMENTE em JSON válido com as chaves:
   // ORQUESTRADOR DE ANÁLISE E RENDERIZAÇÃO NA INTERFACE
   // ==========================================================================
   async function runFullAnalysis() {
-    const rawText = els.scamInput.value.trim();
+    const typedText = els.scamInput.value.trim();
+    const hasPrint = Boolean(state.attachedPrint);
     const profileFlags = getSelectedProfileFlags();
     const hasAnyCheckbox = Object.values(profileFlags).some(Boolean);
 
-    if (!rawText && !hasAnyCheckbox) {
+    if (!typedText && !hasPrint && !hasAnyCheckbox) {
       els.scamInput.focus();
-      els.scamInput.placeholder = '⚠️ Por favor, digite ou cole um link, mensagem ou descrição para analisar...';
+      els.scamInput.placeholder = '⚠️ Cole um link/texto ou toque em "Print" para enviar uma imagem...';
       return;
     }
 
@@ -972,33 +1135,93 @@ Responda ESTRITAMENTE em JSON válido com as chaves:
     els.secResults.classList.remove('hidden');
     els.resultContent.classList.add('hidden');
     els.loadingState.classList.remove('hidden');
+    els.loadingStepText.textContent = hasPrint
+      ? 'Lendo texto do print (OCR)...'
+      : 'Analisando sinais de golpe, vírus e IA...';
 
     // Rola suavemente para o resultado
     els.secResults.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-    // Executa análise heurística imediata
-    const result = analyzeHeuristics(rawText, state.category, state.channel, profileFlags);
+    // Se houver print anexado, extrai o texto via OCR no navegador (cacheado por print)
+    let ocrText = '';
+    if (hasPrint) {
+      if (state.attachedPrint.ocrText !== null) {
+        ocrText = state.attachedPrint.ocrText;
+      } else {
+        try {
+          if (els.printStatusText) els.printStatusText.textContent = 'Lendo texto da imagem...';
+          ocrText = await extractTextFromPrint(state.attachedPrint.dataUrl, (pct) => {
+            els.loadingStepText.textContent = `Lendo texto do print (${pct}%)...`;
+            if (els.printStatusText) els.printStatusText.textContent = `Lendo texto (${pct}%)...`;
+          });
+          state.attachedPrint.ocrText = ocrText;
+          if (els.printStatusText) {
+            els.printStatusText.textContent = ocrText
+              ? 'Texto extraído do print com sucesso'
+              : 'Imagem pronta (sem texto nítido detectado)';
+          }
+        } catch (_) {
+          state.attachedPrint.ocrText = '';
+          if (els.printStatusText) els.printStatusText.textContent = 'Leitura OCR indisponível (verifique a internet)';
+        }
+      }
+    }
 
-    // Pequeno delay visual + consulta opcional de IA externa
+    els.loadingStepText.textContent = 'Verificando padrões de golpe, links e consultando IA...';
+
+    const combinedText = [typedText, ocrText].filter(Boolean).join('\n\n').trim();
+
+    // Executa análise heurística imediata sobre texto digitado + texto lido do print
+    const result = analyzeHeuristics(combinedText, state.category, state.channel, profileFlags);
+
+    if (hasPrint) {
+      if (ocrText) {
+        result.entities.unshift({
+          type: 'Texto lido do print (OCR)',
+          value: ocrText.length > 220 ? ocrText.slice(0, 220) + '…' : ocrText
+        });
+      } else {
+        result.entities.unshift({
+          type: 'Print analisado',
+          value: `${state.attachedPrint.name} (pouco texto legível na imagem)`
+        });
+      }
+    }
+
+    // Consulta opcional de IA externa (enviando texto + imagem base64 se houver print)
+    const imagePayload = hasPrint
+      ? { base64: state.attachedPrint.base64, mimeType: state.attachedPrint.mimeType }
+      : null;
+
     const [aiResponse] = await Promise.all([
-      queryExternalAI(rawText, state.category, state.channel, result),
-      new Promise((resolve) => setTimeout(resolve, 450))
+      queryExternalAI(combinedText, state.category, state.channel, result, imagePayload),
+      new Promise((resolve) => setTimeout(resolve, hasPrint ? 200 : 450))
     ]);
 
     if (aiResponse) {
       result.aiVerdict = aiResponse.aiVerdict;
       result.aiEngineName = aiResponse.engineName;
       if (aiResponse.aiScore !== null) {
-        // Combina score heurístico com score da IA (mantendo segurança máxima)
         result.score = Math.round(Math.max(result.score, (result.score * 0.5) + (aiResponse.aiScore * 0.5)));
+        if (result.score >= 60) {
+          result.level = 'high';
+          result.levelLabel = 'ALTO RISCO • PROVÁVEL GOLPE!';
+        } else if (result.score >= 25) {
+          result.level = 'warn';
+          result.levelLabel = 'ATENÇÃO • SINAIS SUSPEITOS';
+        }
       }
       if (aiResponse.extraTip && aiResponse.extraTip.title) {
         result.tips.unshift(aiResponse.extraTip);
+        result.tips = result.tips.slice(0, 3);
       }
+    } else if (hasPrint && ocrText) {
+      result.aiEngineName = 'OCR Local + Escudo Neural';
     }
 
     state.lastResult = result;
-    saveToHistory(rawText || 'Análise de Perfil / Loja Social', result);
+    const historyLabel = typedText || (ocrText ? `📷 ${ocrText}` : `📷 ${state.attachedPrint ? state.attachedPrint.name : 'Análise de Perfil'}`);
+    saveToHistory(historyLabel, result);
 
     els.loadingState.classList.add('hidden');
     renderResult(result);

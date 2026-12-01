@@ -132,8 +132,16 @@
       <!-- Clean Input Area -->
       <div class="input-wrapper">
         <div class="input-toolbar">
-          <label for="scamInput" id="inputLabel" class="input-label">Cole aqui o que você recebeu:</label>
+          <label for="scamInput" id="inputLabel" class="input-label">Cole texto ou envie um print:</label>
           <div class="toolbar-actions">
+            <button type="button" id="btnUploadPrint" class="btn-small btn-print-highlight" title="Enviar print da conversa, SMS ou loja">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="18" height="18" rx="3" ry="3"/>
+                <circle cx="8.5" cy="8.5" r="1.5"/>
+                <polyline points="21 15 16 10 5 21"/>
+              </svg>
+              <span>Print</span>
+            </button>
             <button type="button" id="btnPaste" class="btn-small btn-paste-highlight">
               <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
@@ -145,10 +153,22 @@
           </div>
         </div>
 
+        <input type="file" id="printFileInput" accept="image/*" class="hidden" aria-label="Selecionar print da galeria" />
+
+        <!-- Print Preview Card (Shown only when an image is attached) -->
+        <div id="printPreviewBox" class="print-preview-box hidden">
+          <img id="printPreviewImg" src="" alt="Pré-visualização do print" class="print-thumb" />
+          <div class="print-info">
+            <strong id="printFileName">Print anexado</strong>
+            <span id="printStatusText">Pronto para leitura automática (OCR + IA)</span>
+          </div>
+          <button type="button" id="btnRemovePrint" class="btn-remove-print" aria-label="Remover print" title="Remover print">✕</button>
+        </div>
+
         <textarea
           id="scamInput"
           rows="4"
-          placeholder="Cole um link, mensagem de WhatsApp/SMS, @perfil de loja ou cobrança PIX..."
+          placeholder="Cole um link, conversa, @perfil ou toque em 'Print' para analisar uma imagem..."
         ></textarea>
       </div>
 
