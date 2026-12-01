@@ -182,16 +182,16 @@
   // --- Referências de Elementos do DOM ---
   const els = {
     catTabs: document.querySelectorAll('.cat-tab'),
-    channelChips: document.querySelectorAll('.channel-chip'),
     profileExtraFields: document.getElementById('profileExtraFields'),
     scamInput: document.getElementById('scamInput'),
     inputLabel: document.getElementById('inputLabel'),
     btnPaste: document.getElementById('btnPaste'),
     btnClear: document.getElementById('btnClear'),
     btnAnalyze: document.getElementById('btnAnalyze'),
+    btnNewCheck: document.getElementById('btnNewCheck'),
     examplePills: document.querySelectorAll('.example-pill'),
 
-    emptyState: document.getElementById('emptyState'),
+    secResults: document.getElementById('secResults'),
     loadingState: document.getElementById('loadingState'),
     loadingStepText: document.getElementById('loadingStepText'),
     resultContent: document.getElementById('resultContent'),
@@ -217,6 +217,7 @@
     signalsList: document.getElementById('signalsList'),
     preventionTipsList: document.getElementById('preventionTipsList'),
 
+    secHistory: document.getElementById('secHistory'),
     historyList: document.getElementById('historyList'),
     btnClearHistory: document.getElementById('btnClearHistory'),
 
@@ -224,7 +225,6 @@
     iconSun: document.getElementById('iconSun'),
     iconMoon: document.getElementById('iconMoon'),
 
-    btnOpenAiModal: document.getElementById('btnOpenAiModal'),
     btnMobAiSettings: document.getElementById('btnMobAiSettings'),
     btnCloseAiModal: document.getElementById('btnCloseAiModal'),
     aiModal: document.getElementById('aiModal'),
@@ -248,6 +248,10 @@
     initAiConfigUI();
     renderHistory();
     bindEvents();
+    if (window.location.hash === '#config-ia') {
+      els.aiModal.classList.remove('hidden');
+      history.replaceState(null, '', window.location.pathname);
+    }
   }
 
   function initTheme() {
@@ -274,15 +278,16 @@
   }
 
   function updateAiStatusBadge() {
+    if (!els.aiStatusLabel) return;
     const mode = state.aiConfig.mode;
     if (mode === 'gemini' && state.aiConfig.geminiKey) {
-      els.aiStatusLabel.textContent = 'IA: Google Gemini';
+      els.aiStatusLabel.textContent = 'IA Gemini';
     } else if (mode === 'cloudflare') {
-      els.aiStatusLabel.textContent = 'IA: Cloudflare AI';
+      els.aiStatusLabel.textContent = 'IA Cloud';
     } else if (mode === 'local') {
-      els.aiStatusLabel.textContent = 'IA: Local Offline';
+      els.aiStatusLabel.textContent = 'IA Local';
     } else {
-      els.aiStatusLabel.textContent = state.aiConfig.geminiKey ? 'IA: Híbrida + Gemini' : 'IA: Híbrida Ativa';
+      els.aiStatusLabel.textContent = 'IA';
     }
   }
 
@@ -297,15 +302,7 @@
       updateThemeIcons(next);
     });
 
-    // Barra de navegação mobile inferior
-    document.querySelectorAll('.mob-nav-item[data-nav]').forEach((navItem) => {
-      navItem.addEventListener('click', () => {
-        document.querySelectorAll('.mob-nav-item').forEach((n) => n.classList.remove('active'));
-        navItem.classList.add('active');
-      });
-    });
-
-    // Abas de Categoria
+    // Seletor de Categoria (Auto-Detectar + Slicer 4 opções)
     els.catTabs.forEach((tab) => {
       tab.addEventListener('click', () => {
         els.catTabs.forEach((t) => {
@@ -316,15 +313,6 @@
         tab.setAttribute('aria-selected', 'true');
         state.category = tab.dataset.category;
         updateCategoryPrompts(state.category);
-      });
-    });
-
-    // Chips de Canal
-    els.channelChips.forEach((chip) => {
-      chip.addEventListener('click', () => {
-        els.channelChips.forEach((c) => c.classList.remove('active'));
-        chip.classList.add('active');
-        state.channel = chip.dataset.channel;
       });
     });
 
@@ -349,6 +337,17 @@
       els.scamInput.focus();
     });
 
+    // Nova verificação (volta ao topo e limpa)
+    if (els.btnNewCheck) {
+      els.btnNewCheck.addEventListener('click', () => {
+        els.scamInput.value = '';
+        resetProfileCheckboxes();
+        els.secResults.classList.add('hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        els.scamInput.focus();
+      });
+    }
+
     // Exemplos Rápidos
     els.examplePills.forEach((pill) => {
       pill.addEventListener('click', () => {
@@ -356,20 +355,14 @@
         const ex = EXAMPLES[key];
         if (!ex) return;
 
-        // Seleciona categoria
         els.catTabs.forEach((t) => {
           const isMatch = t.dataset.category === ex.category;
           t.classList.toggle('active', isMatch);
           t.setAttribute('aria-selected', isMatch ? 'true' : 'false');
         });
         state.category = ex.category;
+        state.channel = ex.channel || 'Qualquer canal';
         updateCategoryPrompts(ex.category);
-
-        // Seleciona canal
-        els.channelChips.forEach((c) => {
-          c.classList.toggle('active', c.dataset.channel === ex.channel);
-        });
-        state.channel = ex.channel;
 
         resetProfileCheckboxes();
         if (ex.checks) {
@@ -379,6 +372,8 @@
         }
 
         els.scamInput.value = ex.text;
+        const details = pill.closest('details');
+        if (details) details.open = false;
         runFullAnalysis();
       });
     });
@@ -428,9 +423,9 @@
 
       try {
         await navigator.clipboard.writeText(report);
-        els.copyReportText.textContent = 'Copiado com Sucesso!';
+        els.copyReportText.textContent = 'Copiado!';
         setTimeout(() => {
-          els.copyReportText.textContent = 'Copiar Diagnóstico';
+          els.copyReportText.textContent = 'Copiar';
         }, 2200);
       } catch (_) {
         alert('Não foi possível copiar automaticamente.');
@@ -447,8 +442,7 @@
     // Modal de IA
     const openModal = () => els.aiModal.classList.remove('hidden');
     const closeModal = () => els.aiModal.classList.add('hidden');
-    els.btnOpenAiModal.addEventListener('click', openModal);
-    els.btnMobAiSettings.addEventListener('click', openModal);
+    if (els.btnMobAiSettings) els.btnMobAiSettings.addEventListener('click', openModal);
     els.btnCloseAiModal.addEventListener('click', closeModal);
     els.aiModal.addEventListener('click', (e) => {
       if (e.target === els.aiModal) closeModal();
@@ -851,7 +845,7 @@
       desc: 'A pressa é a maior arma do golpista. Qualquer oferta ou cobrança legítima permite que você pare por 10 minutos para checar a fonte.'
     });
 
-    return tips.slice(0, 5);
+    return tips.slice(0, 3);
   }
 
   // --- Sintetizador Contextual de IA Local (Garante resposta rica mesmo offline / GitHub Pages) ---
@@ -974,16 +968,13 @@ Responda ESTRITAMENTE em JSON válido com as chaves:
       return;
     }
 
-    // Mostra estado de carregamento
-    els.emptyState.classList.add('hidden');
+    // Mostra card de resultado em estado de carregamento
+    els.secResults.classList.remove('hidden');
     els.resultContent.classList.add('hidden');
     els.loadingState.classList.remove('hidden');
 
-    // Rola suavemente para o resultado no app mobile e destaca aba Resultado
-    document.getElementById('secResults').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    document.querySelectorAll('.mob-nav-item').forEach((n) => {
-      n.classList.toggle('active', n.getAttribute('data-nav') === 'secResults');
-    });
+    // Rola suavemente para o resultado
+    els.secResults.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
     // Executa análise heurística imediata
     const result = analyzeHeuristics(rawText, state.category, state.channel, profileFlags);
@@ -1119,10 +1110,12 @@ Responda ESTRITAMENTE em JSON válido com as chaves:
 
   function renderHistory() {
     if (!state.history || state.history.length === 0) {
-      els.historyList.innerHTML = '<p class="history-empty">Nenhuma verificação realizada ainda nesta sessão.</p>';
+      if (els.secHistory) els.secHistory.classList.add('hidden');
+      els.historyList.innerHTML = '';
       return;
     }
 
+    if (els.secHistory) els.secHistory.classList.remove('hidden');
     els.historyList.innerHTML = '';
     state.history.forEach((item) => {
       const row = document.createElement('div');

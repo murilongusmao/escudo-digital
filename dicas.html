@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#f8fafc" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="description" content="Guia prático do Escudo Digital: como evitar os golpes mais comuns e protocolo de emergência." />
+  <title>Dicas de Proteção | Escudo Digital</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./assets/shield-icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Header with Back Button -->
+  <header class="app-header">
+    <div class="container header-inner">
+      <a href="./index.html" class="back-btn" aria-label="Voltar para o Verificador">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
+        <span>Voltar</span>
+      </a>
+
+      <span class="header-page-title">Dicas de Proteção</span>
+
+      <button type="button" id="btnToggleTheme" class="btn-icon" aria-label="Alternar tema claro ou escuro" title="Alternar tema">
+        <svg id="iconSun" class="icon hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="5"/>
+          <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+        </svg>
+        <svg id="iconMoon" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="container main-layout">
+    <!-- Emergency Protocol Card -->
+    <section class="card emergency-card" id="emergencia">
+      <div class="section-heading">
+        <span class="eyebrow eyebrow-danger">Protocolo de Emergência</span>
+        <h2>Já clicou, instalou ou fez um PIX?</h2>
+      </div>
+      <ol class="emergency-steps">
+        <li>
+          <strong>Fez um PIX para golpista:</strong> Abra o app do seu banco agora, toque no comprovante do PIX, selecione <em>"Contestar / Relatar golpe"</em> e peça o <strong>MED (Mecanismo Especial de Devolução)</strong> para tentar bloquear o dinheiro.
+        </li>
+        <li>
+          <strong>Instalou um arquivo (.APK ou app fora da loja):</strong> Ative o <strong>Modo Avião</strong> na hora para cortar a internet, desinstale o aplicativo suspeito e troque suas senhas por outro aparelho.
+        </li>
+        <li>
+          <strong>Passou código de 6 dígitos ou senha:</strong> Ative a Verificação em Duas Etapas no WhatsApp/Instagram e desconecte aparelhos estranhos.
+        </li>
+        <li>
+          <strong>Boletim de Ocorrência:</strong> Registre um B.O. na Delegacia Virtual do seu estado anexando prints da conversa, o link e o comprovante do PIX.
+        </li>
+      </ol>
+    </section>
+
+    <!-- 6 Most Common Scams -->
+    <section class="card guide-section">
+      <div class="section-heading">
+        <span class="eyebrow">Guia Rápido</span>
+        <h2>6 golpes mais comuns no celular</h2>
+      </div>
+
+      <div class="guide-cards-grid">
+        <article class="guide-item">
+          <div class="guide-head">
+            <span class="guide-icon">🏦</span>
+            <h3>Falsa Central do Banco</h3>
+          </div>
+          <p>Ligam dizendo que há uma compra suspeita e pedem para instalar um app ou fazer um PIX de "estorno".</p>
+          <div class="guide-rule"><strong>Como evitar:</strong> Desligue e abra você mesmo o aplicativo oficial do seu banco.</div>
+        </article>
+
+        <article class="guide-item">
+          <div class="guide-head">
+            <span class="guide-icon">📲</span>
+            <h3>Parente com Número Novo</h3>
+          </div>
+          <p>Usam a foto de um familiar dizendo que o celular quebrou e pedem PIX urgente para pagar uma conta.</p>
+          <div class="guide-rule"><strong>Como evitar:</strong> Ligue por voz ou vídeo para o número antigo da pessoa antes de transferir.</div>
+        </article>
+
+        <article class="guide-item">
+          <div class="guide-head">
+            <span class="guide-icon">🛒</span>
+            <h3>Lojas Falsas no Instagram/TikTok</h3>
+          </div>
+          <p>Anunciam celulares ou produtos pela metade do preço aceitando somente PIX antecipado.</p>
+          <div class="guide-rule"><strong>Como evitar:</strong> Confira "Sobre esta conta", pesquise no Reclame Aqui e desconfie de descontos acima de 40%.</div>
+        </article>
+
+        <article class="guide-item">
+          <div class="guide-head">
+            <span class="guide-icon">📦</span>
+            <h3>Falsa Taxa de Correios / Alfândega</h3>
+          </div>
+          <p>SMS com link dizendo que sua encomenda foi barrada e exige pagamento imediato via PIX.</p>
+          <div class="guide-rule"><strong>Como evitar:</strong> Nunca pague por links de SMS. Consulte sempre pelo app oficial dos Correios.</div>
+        </article>
+
+        <article class="guide-item">
+          <div class="guide-head">
+            <span class="guide-icon">🦠</span>
+            <h3>Vírus em Arquivos (.APK / .EXE)</h3>
+          </div>
+          <p>Enviam supostos comprovantes, intimações ou "atualizações" que instalam programas espiões.</p>
+          <div class="guide-rule"><strong>Como evitar:</strong> Só instale aplicativos pela Play Store ou App Store. Jamais abra arquivos <code>.apk</code> recebidos em conversas.</div>
+        </article>
+
+        <article class="guide-item">
+          <div class="guide-head">
+            <span class="guide-icon">💸</span>
+            <h3>Renda Extra / Curtir Vídeos</h3>
+          </div>
+          <p>Pagam R$ 15 no início para ganhar confiança e depois pedem depósitos cada vez maiores para "liberar comissões".</p>
+          <div class="guide-rule"><strong>Como evitar:</strong> Trabalho legítimo nunca cobra depósito antecipado para liberar ganhos.</div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Back CTA -->
+    <a href="./index.html" class="btn-primary back-cta-link">
+      <span>🛡️ Voltar e Verificar uma Suspeita</span>
+    </a>
+  </main>
+
+  <!-- Clean 3-Tab Mobile Bottom Navigation -->
+  <nav class="mobile-bottom-nav" aria-label="Navegação principal">
+    <a href="./index.html" class="mob-nav-item">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+      </svg>
+      <span>Verificar</span>
+    </a>
+    <a href="./dicas.html" class="mob-nav-item active">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+        <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+      </svg>
+      <span>Dicas</span>
+    </a>
+    <a href="./index.html#config-ia" class="mob-nav-item">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+      </svg>
+      <span>IA</span>
+    </a>
+  </nav>
+
+  <script>
+    (function () {
+      const saved = localStorage.getItem('ed_theme_v2') || 'light';
+      document.documentElement.setAttribute('data-theme', saved);
+      const sun = document.getElementById('iconSun');
+      const moon = document.getElementById('iconMoon');
+      const sync = (t) => {
+        sun.classList.toggle('hidden', t !== 'dark');
+        moon.classList.toggle('hidden', t === 'dark');
+      };
+      sync(saved);
+      document.getElementById('btnToggleTheme').addEventListener('click', () => {
+        const cur = document.documentElement.getAttribute('data-theme') || 'light';
+        const next = cur === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('ed_theme_v2', next);
+        sync(next);
+      });
+    })();
+  </script>
+</body>
+</html>
