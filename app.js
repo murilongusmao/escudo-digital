@@ -46,10 +46,106 @@
     { name: 'Shopee', keywords: ['shopee'], textKeywords: ['shopee'], domains: ['shopee.com.br'] },
     { name: 'Amazon', keywords: ['amazon'], textKeywords: ['amazon'], domains: ['amazon.com.br', 'amazon.com'] },
     { name: 'Magazine Luiza', keywords: ['magalu', 'magazineluiza'], textKeywords: ['magazine luiza', 'magalu'], domains: ['magazineluiza.com.br', 'magalu.com'] },
+    { name: 'PayPal', keywords: ['paypal'], textKeywords: ['paypal'], domains: ['paypal.com'] },
+    { name: 'Netflix', keywords: ['netflix'], textKeywords: ['netflix'], domains: ['netflix.com'] },
+    { name: 'Apple / iCloud', keywords: ['apple', 'icloud'], textKeywords: ['apple id', 'icloud'], domains: ['apple.com', 'icloud.com'] },
+    { name: 'PicPay / PagBank', keywords: ['picpay', 'pagbank', 'pagseguro'], textKeywords: ['picpay', 'pagbank', 'pagseguro'], domains: ['picpay.com', 'pagbank.com.br', 'pagseguro.uol.com.br'] },
     { name: 'Instagram', keywords: ['instagram'], textKeywords: [], domains: ['instagram.com'] },
     { name: 'WhatsApp', keywords: ['whatsapp'], textKeywords: [], domains: ['whatsapp.com', 'wa.me'] },
     { name: 'Google', keywords: ['google'], textKeywords: [], domains: ['google.com', 'google.com.br'] }
   ];
+
+  // Lista de marcas-alvo para motor de Typosquatting (Leetspeak + Distância de Levenshtein)
+  const TYPOSQUAT_TARGETS = [
+    { brand: 'Nubank', token: 'nubank', official: ['nubank.com.br'] },
+    { brand: 'Itaú', token: 'itau', official: ['itau.com.br'] },
+    { brand: 'Bradesco', token: 'bradesco', official: ['bradesco.com.br', 'banco.bradesco'] },
+    { brand: 'Caixa', token: 'caixa', official: ['caixa.gov.br'] },
+    { brand: 'Santander', token: 'santander', official: ['santander.com.br'] },
+    { brand: 'Correios', token: 'correios', official: ['correios.com.br'] },
+    { brand: 'Mercado Livre', token: 'mercadolivre', official: ['mercadolivre.com.br'] },
+    { brand: 'Mercado Pago', token: 'mercadopago', official: ['mercadopago.com.br'] },
+    { brand: 'Shopee', token: 'shopee', official: ['shopee.com.br'] },
+    { brand: 'Amazon', token: 'amazon', official: ['amazon.com.br', 'amazon.com'] },
+    { brand: 'Magalu', token: 'magalu', official: ['magalu.com', 'magazineluiza.com.br'] },
+    { brand: 'PayPal', token: 'paypal', official: ['paypal.com'] },
+    { brand: 'Netflix', token: 'netflix', official: ['netflix.com'] },
+    { brand: 'Apple', token: 'apple', official: ['apple.com'] },
+    { brand: 'Microsoft', token: 'microsoft', official: ['microsoft.com'] },
+    { brand: 'Google', token: 'google', official: ['google.com', 'google.com.br'] },
+    { brand: 'WhatsApp', token: 'whatsapp', official: ['whatsapp.com', 'wa.me'] },
+    { brand: 'Instagram', token: 'instagram', official: ['instagram.com'] },
+    { brand: 'PicPay', token: 'picpay', official: ['picpay.com'] },
+    { brand: 'PagBank', token: 'pagbank', official: ['pagbank.com.br'] },
+    { brand: 'Serasa', token: 'serasa', official: ['serasa.com.br'] },
+    { brand: 'Receita Federal', token: 'receita', official: ['gov.br'] }
+  ];
+
+  function normalizeLeetspeak(str) {
+    return str
+      .toLowerCase()
+      .replace(/rn/g, 'm')
+      .replace(/vv/g, 'w')
+      .replace(/0/g, 'o')
+      .replace(/1/g, 'l')
+      .replace(/3/g, 'e')
+      .replace(/4/g, 'a')
+      .replace(/5/g, 's')
+      .replace(/7/g, 't')
+      .replace(/8/g, 'b')
+      .replace(/@/g, 'a');
+  }
+
+  function levenshteinDistance(a, b) {
+    if (a === b) return 0;
+    const m = a.length;
+    const n = b.length;
+    if (m === 0) return n;
+    if (n === 0) return m;
+    const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+    for (let i = 0; i <= m; i++) dp[i][0] = i;
+    for (let j = 0; j <= n; j++) dp[0][j] = j;
+    for (let i = 1; i <= m; i++) {
+      for (let j = 1; j <= n; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+      }
+    }
+    return dp[m][n];
+  }
+
+  function detectTyposquatting(hostname) {
+    const cleanHost = hostname.toLowerCase().replace(/^www\./, '');
+    const labels = cleanHost.split('.')[0].split(/[-_]/).filter((part) => part.length >= 4);
+    const fullMain = cleanHost.split('.')[0];
+    if (fullMain.length >= 4 && !labels.includes(fullMain)) labels.push(fullMain);
+
+    for (const target of TYPOSQUAT_TARGETS) {
+      const isOfficial = target.official.some((d) => cleanHost === d || cleanHost.endsWith(`.${d}`));
+      if (isOfficial) continue;
+
+      for (const rawPart of labels) {
+        const leetL = normalizeLeetspeak(rawPart);
+        const leetI = rawPart.toLowerCase().replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's');
+
+        if (leetL === target.token || leetI === target.token) {
+          if (rawPart !== target.token) {
+            return { brand: target.brand, matchedPart: rawPart, official: target.official[0], reason: 'troca de letras por números (leetspeak)' };
+          }
+          return { brand: target.brand, matchedPart: rawPart, official: target.official[0], reason: 'uso do nome da marca em domínio falso' };
+        }
+
+        if (target.token.length >= 5) {
+          const maxDist = target.token.length >= 7 ? 2 : 1;
+          const dist = Math.min(levenshteinDistance(leetL, target.token), levenshteinDistance(leetI, target.token));
+          if (dist > 0 && dist <= maxDist && Math.abs(rawPart.length - target.token.length) <= 2) {
+            return { brand: target.brand, matchedPart: rawPart, official: target.official[0], reason: 'grafia quase idêntica (typosquatting)' };
+          }
+        }
+      }
+    }
+    return null;
+  }
 
   const SUSPICIOUS_TLDS = [
     '.xyz', '.top', '.click', '.site', '.online', '.shop', '.vip', '.loan',
@@ -166,11 +262,27 @@
     },
     {
       id: 'prize_gov_benefit',
-      category: 'Falso Prêmio / Auxílio / Valores a Receber',
-      weight: 38,
-      regex: /(valores esquecidos liberados no seu cpf|resgate imediato via pix|voc[eê] foi sorteado|pague apenas a taxa de envio do brinde|indeniza[cç][aã]o liberada pelo governo)/i,
-      title: 'Isca de Falso Benefício, Sorteio ou Valores a Receber',
-      detail: 'O Banco Central e órgãos públicos não enviam links por WhatsApp/SMS para resgate de valores nem cobram taxas para liberar benefícios.'
+      category: 'Falso Prêmio / Loteria / Benefício',
+      weight: 44,
+      regex: /(valores esquecidos liberados no seu cpf|resgate imediato via pix|voc[eê] foi sorteado|parab[eé]ns[,!\s]+voc[eê] ganhou|pague apenas a taxa de envio do brinde|indeniza[cç][aã]o liberada pelo governo|congratulations[,!\s]+you(\s+have)?\s+won|won a (prize|lottery|gift|iphone)|claim your (prize|reward|bonus))/i,
+      title: 'Isca de Falso Prêmio, Sorteio ou Benefício',
+      detail: 'Promessas inesperadas de prêmios, sorteios ou valores esquecidos são uma das iscas mais usadas para roubar dados e taxas via PIX ou cartão.'
+    },
+    {
+      id: 'irreversible_payment',
+      category: 'Exigência de Pagamento Irreversível / Cripto / Gift Card',
+      weight: 44,
+      regex: /(pague (com|via|em) (bitcoin|btc|usdt|criptomoeda|gift\s*card|vale[\s-]*presente|cart[aã]o presente)|taxa de (ativa[cç][aã]o|desbloqueio|libera[cç][aã]o|cadastro) de r\$\s*\d+|pay.{0,20}(gift card|bitcoin|crypto|wire transfer)|delivery fee of \$)/i,
+      title: 'Cobrança de pagamento irreversível ou micro-taxa de desbloqueio',
+      detail: 'Golpistas exigem PIX antecipado, criptomoedas, gift cards ou pequenas taxas de "liberação" para roubar seu dinheiro ou clonar seu cartão.'
+    },
+    {
+      id: 'urgency_en_pressure',
+      category: 'Pressão Psicológica / Conta em Risco',
+      weight: 34,
+      regex: /(your account (will be|has been) (closed|suspended|locked)|immediate action required|verify your account (now|immediately)|click (the link|here) to (verify|claim|unlock))/i,
+      title: 'Pressão de urgência e pedido de clique imediato',
+      detail: 'Mensagens ameaçando suspensão imediata da conta ou exigindo clique rápido servem para induzir vítimas a digitar senhas em páginas falsas.'
     }
   ];
 
@@ -214,6 +326,7 @@
     catTabs: document.querySelectorAll('.cat-tab'),
     profileExtraFields: document.getElementById('profileExtraFields'),
     scamInput: document.getElementById('scamInput'),
+    charCounter: document.getElementById('charCounter'),
     inputLabel: document.getElementById('inputLabel'),
     btnUploadPrint: document.getElementById('btnUploadPrint'),
     printFileInput: document.getElementById('printFileInput'),
@@ -234,9 +347,10 @@
     resultContent: document.getElementById('resultContent'),
 
     riskBanner: document.getElementById('riskBanner'),
-    gaugeProgress: document.getElementById('gaugeProgress'),
-    riskPercent: document.getElementById('riskPercent'),
+    riskMeter: document.getElementById('riskMeter'),
+    riskPercentPill: document.getElementById('riskPercentPill'),
     riskLevelBadge: document.getElementById('riskLevelBadge'),
+    threatCategoryWrap: document.getElementById('threatCategoryWrap'),
     threatCategoryBadge: document.getElementById('threatCategoryBadge'),
     resultHeadline: document.getElementById('resultHeadline'),
     resultSubheadline: document.getElementById('resultSubheadline'),
@@ -245,13 +359,20 @@
     btnCopyReport: document.getElementById('btnCopyReport'),
     copyReportText: document.getElementById('copyReportText'),
 
+    aiVerdictBox: document.getElementById('aiVerdictBox'),
     aiVerdictText: document.getElementById('aiVerdictText'),
     aiEngineBadge: document.getElementById('aiEngineBadge'),
     aiStatusLabel: document.getElementById('aiStatusLabel'),
 
+    linkChecksAccordion: document.getElementById('linkChecksAccordion'),
+    linkChecksCount: document.getElementById('linkChecksCount'),
+    linkChecksList: document.getElementById('linkChecksList'),
+
     extractedEntitiesBox: document.getElementById('extractedEntitiesBox'),
     entitiesList: document.getElementById('entitiesList'),
+    signalsSection: document.getElementById('signalsSection'),
     signalsList: document.getElementById('signalsList'),
+    preventionSection: document.getElementById('preventionSection'),
     preventionTipsList: document.getElementById('preventionTipsList'),
 
     secHistory: document.getElementById('secHistory'),
@@ -368,6 +489,19 @@
       });
     }
 
+    // Contador de caracteres ao vivo (estilo Cybersecurity Reach)
+    const syncCharCounter = () => {
+      if (!els.charCounter) return;
+      const len = els.scamInput.value.length;
+      if (len > 0) {
+        els.charCounter.textContent = `${len} / 4000`;
+        els.charCounter.classList.remove('hidden');
+      } else {
+        els.charCounter.classList.add('hidden');
+      }
+    };
+    els.scamInput.addEventListener('input', syncCharCounter);
+
     // Permitir colar print direto da área de transferência (Ctrl+V ou colar imagem)
     els.scamInput.addEventListener('paste', async (e) => {
       const items = e.clipboardData && e.clipboardData.items;
@@ -464,8 +598,8 @@
       const r = state.lastResult;
       const text = [
         `🛡️ *ALERTA ESCUDO DIGITAL*`,
-        `Nível de Risco: *${r.score}% (${r.levelLabel})*`,
-        `Categoria: ${r.threatCategory}`,
+        `Avaliação: *${r.levelLabel}*${r.level !== 'unknown' ? ` (${r.score}% risco)` : ''}`,
+        ...(r.threatCategory ? [`Categoria: ${r.threatCategory}`] : []),
         `Diagnóstico: ${r.headline}`,
         ``,
         `Principais sinais:`,
@@ -599,6 +733,7 @@
     const urlRegex = /(?:https?:\/\/[^\s"'<>]+)|(?:\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|br|org|net|gov|edu|io|co|xyz|top|click|site|online|shop|vip|loan|win|icu|buzz|club|work|info|app|dev|me|ly|at|gy|ai|tk|ml|ga|cf)(?:\/[^\s"'<>]*)?)/gi;
     const rawUrls = text.match(urlRegex) || [];
     const extractedHosts = [];
+    const evidenceChecks = [];
 
     rawUrls.forEach((rawUrl) => {
       const cleanUrl = rawUrl.replace(/[.,;!?)]+$/, '');
@@ -615,8 +750,14 @@
       extractedHosts.push({ hostname, pathname, cleanUrl });
       entities.push({ type: 'Link / Domínio', value: cleanUrl });
 
-      // 1a. Verifica se usa HTTP sem criptografia explícito
-      if (cleanUrl.toLowerCase().startsWith('http://')) {
+      // Indicadores individuais para o painel "Verificações do link" (apenas para o primeiro link principal)
+      const isPrimaryUrl = extractedHosts.length === 1;
+      const urlIssues = [];
+
+      // 1a. Verifica HTTPS / SSL
+      const isPlainHttp = cleanUrl.toLowerCase().startsWith('http://');
+      const hasExplicitHttps = cleanUrl.toLowerCase().startsWith('https://');
+      if (isPlainHttp) {
         score += 18;
         signals.push({
           severity: 'warning',
@@ -624,10 +765,25 @@
           detail: 'Sites legítimos de bancos, lojas e órgãos públicos utilizam HTTPS com certificado digital válido.'
         });
       }
+      if (isPrimaryUrl) {
+        evidenceChecks.push({
+          id: 'ssl',
+          label: 'Certificado HTTPS',
+          status: isPlainHttp ? 'warn' : hasExplicitHttps ? 'pass' : 'info',
+          detail: isPlainHttp
+            ? `O link usa HTTP sem criptografia (${hostname}).`
+            : hasExplicitHttps
+            ? 'O endereço usa conexão criptografada HTTPS.'
+            : 'Protocolo não informado no texto; confira o cadeado HTTPS no navegador.',
+          edu: 'HTTPS protege os dados em trânsito, mas golpistas também criam sites falsos com cadeado — verifique sempre o domínio.'
+        });
+      }
 
-      // 1b. Verifica endereço IP direto na URL
-      if (/^(\d{1,3}\.){3}\d{1,3}$/.test(hostname)) {
+      // 1b. Verifica endereço IP direto, Punycode (homógrafos), @ na URL e excesso de subdomínios
+      const isDirectIp = /^(\d{1,3}\.){3}\d{1,3}$/.test(hostname);
+      if (isDirectIp) {
         score += 45;
+        urlIssues.push('endereço IP direto');
         detectedCategories.add('Phishing / Servidor Oculto');
         signals.push({
           severity: 'danger',
@@ -636,8 +792,36 @@
         });
       }
 
+      if (hostname.includes('xn--')) {
+        score += 40;
+        urlIssues.push('caracteres ocultos (Punycode)');
+        detectedCategories.add('Domínio Homógrafo / Phishing');
+        signals.push({
+          severity: 'danger',
+          title: `Domínio com caracteres especiais disfarçados (${hostname})`,
+          detail: 'Golpistas usam letras parecidas de outros alfabetos (Punycode) para imitar nomes de sites famosos.'
+        });
+      }
+
+      if (cleanUrl.includes('@')) {
+        score += 38;
+        urlIssues.push('uso de "@" para mascarar destino');
+        signals.push({
+          severity: 'danger',
+          title: 'Link tenta disfarçar o verdadeiro endereço usando "@"',
+          detail: 'Em uma URL, tudo antes do símbolo "@" é ignorado pelo navegador — truque clássico para esconder o site falso.'
+        });
+      }
+
+      const subParts = hostname.split('.');
+      if (subParts.length >= 4 && !hostname.endsWith('.gov.br') && !hostname.endsWith('.com.br')) {
+        score += 18;
+        urlIssues.push('excesso de subdomínios');
+      }
+
       // 1c. Verifica Encurtadores de Link
-      if (URL_SHORTENERS.some((sh) => hostname === sh || hostname.endsWith(`.${sh}`))) {
+      const isShortener = URL_SHORTENERS.some((sh) => hostname === sh || hostname.endsWith(`.${sh}`));
+      if (isShortener) {
         score += 25;
         detectedCategories.add('Link Encurtado / Destino Oculto');
         signals.push({
@@ -646,11 +830,23 @@
           detail: 'Encurtadores escondem o verdadeiro endereço do site para impedir que você perceba que o domínio é falso antes de clicar.'
         });
       }
+      if (isPrimaryUrl) {
+        evidenceChecks.push({
+          id: 'redirect',
+          label: 'Encurtador / Redirecionamento',
+          status: isShortener ? 'warn' : 'pass',
+          detail: isShortener
+            ? `Link mascarado por encurtador (${hostname}), escondendo o destino final.`
+            : 'Não utiliza encurtador conhecido de URL.',
+          edu: 'Encurtadores ocultam o site verdadeiro até o momento do clique.'
+        });
+      }
 
       // 1d. Verifica TLD Suspeito (.xyz, .top, .click, .site, etc.)
       const matchedTld = SUSPICIOUS_TLDS.find((tld) => hostname.endsWith(tld));
       if (matchedTld) {
         score += 38;
+        urlIssues.push(`terminação descartável "${matchedTld}"`);
         detectedCategories.add('Domínio Suspeito / Phishing');
         signals.push({
           severity: 'danger',
@@ -659,9 +855,11 @@
         });
       }
 
-      // 1e. Verifica Falsificação de Marca / Governo (no domínio ou caminho!)
+      // 1e. Verifica Falsificação de Marca / Governo + Typosquatting (Leetspeak / Levenshtein)
       let isOfficialDomain = false;
       let brandImpersonated = false;
+      let typoFinding = null;
+
       OFFICIAL_BRANDS.forEach((brand) => {
         const matchesOfficial = brand.domains.some((d) => hostname === d || hostname.endsWith(`.${d}`));
         if (matchesOfficial) {
@@ -683,6 +881,7 @@
 
       // 1e-bis. Qualquer domínio com "gov" que NÃO termine em ".gov.br"
       if (!isOfficialDomain && !brandImpersonated && /gov/i.test(hostname) && !hostname.endsWith('.gov.br')) {
+        brandImpersonated = true;
         score += 65;
         detectedCategories.add('Site Falso Imitando Governo (.gov.br)');
         signals.push({
@@ -692,14 +891,56 @@
         });
       }
 
+      // 1e-ter. Motor de Typosquatting (ex: paypa1-secure.xyz, amaz0n.top, nub4nk.com)
+      if (!isOfficialDomain) {
+        typoFinding = detectTyposquatting(hostname);
+        if (typoFinding && !brandImpersonated) {
+          brandImpersonated = true;
+          score += 64;
+          detectedCategories.add(`Imitação de Marca (${typoFinding.brand})`);
+          signals.push({
+            severity: 'danger',
+            title: `Imitação de marca detectada: "${typoFinding.matchedPart}" tenta se passar por ${typoFinding.brand}`,
+            detail: `Identificamos ${typoFinding.reason}. O domínio oficial verdadeiro é ${typoFinding.official}.`
+          });
+        }
+      }
+
+      if (isPrimaryUrl) {
+        evidenceChecks.push({
+          id: 'typosquat',
+          label: 'Imitação de marca (Typosquatting)',
+          status: brandImpersonated ? 'fail' : 'pass',
+          detail: typoFinding
+            ? `"${typoFinding.matchedPart}" imita ${typoFinding.brand} (${typoFinding.reason}). Oficial: ${typoFinding.official}.`
+            : brandImpersonated
+            ? `O domínio "${hostname}" imita uma marca ou órgão oficial.`
+            : 'Nenhuma imitação óbvia de marca conhecida no endereço.',
+          edu: 'Golpistas trocam letras por números (ex: paypa1, g0v-br, amaz0n) para criar sites quase idênticos.'
+        });
+      }
+
       // 1f. Excesso de hífens no domínio (ex: atendimento-seguro-cliente-br.com)
       const hyphenCount = (hostname.match(/-/g) || []).length;
       if (hyphenCount >= 2 && !isOfficialDomain) {
         score += 22;
+        urlIssues.push('múltiplos hífens artificiais');
         signals.push({
           severity: 'warning',
           title: `Domínio com múltiplos hífens artificiais ("${hostname}")`,
           detail: 'Golpistas combinam palavras separadas por hífens (como "-atendimento-", "-seguro-", "-taxa-") para simular páginas reais.'
+        });
+      }
+
+      if (isPrimaryUrl) {
+        evidenceChecks.push({
+          id: 'url-parse',
+          label: 'Estrutura do endereço',
+          status: urlIssues.length > 0 ? (matchedTld || isDirectIp ? 'fail' : 'warn') : 'pass',
+          detail: urlIssues.length > 0
+            ? `Problemas encontrados em "${hostname}": ${urlIssues.join(', ')}.`
+            : `Estrutura padrão de domínio em "${hostname}".`,
+          edu: 'Verificamos terminações descartáveis (.xyz, .top), IPs diretos, hífens em excesso e truques de ocultação.'
         });
       }
 
@@ -741,9 +982,11 @@
     }
 
     // 2. Verifica Arquivos Maliciosos / Vírus (.apk, .exe, .scr, .bat, etc.)
+    let foundMalwareExt = null;
     DANGEROUS_EXTENSIONS.forEach((item) => {
       const extRegex = new RegExp(`\\b[\\w-]+\\${item.ext}\\b|\\${item.ext}([?#/\\s]|$)`, 'i');
       if (extRegex.test(lower)) {
+        foundMalwareExt = item;
         score += item.risk;
         detectedCategories.add('Vírus / Aplicativo Malicioso (Malware)');
         entities.push({ type: 'Arquivo Detectado', value: item.ext.toUpperCase() });
@@ -754,6 +997,18 @@
         });
       }
     });
+
+    if (extractedHosts.length > 0) {
+      evidenceChecks.push({
+        id: 'malware-file',
+        label: 'Download de arquivo / Vírus',
+        status: foundMalwareExt ? 'fail' : 'pass',
+        detail: foundMalwareExt
+          ? `Link aponta para arquivo executável/perigoso (${foundMalwareExt.ext.toUpperCase()}).`
+          : 'Nenhum download direto de arquivo executável (.apk, .exe, .zip) detectado na URL.',
+        edu: 'Bancos e órgãos públicos jamais pedem para baixar arquivos .APK ou .EXE por link.'
+      });
+    }
 
     // 3. Verifica Padrões de Conversa, Engenharia Social e Fraude Financeira
     SCAM_PATTERNS.forEach((pattern) => {
@@ -836,47 +1091,87 @@
       });
     }
 
-    // Normaliza Score entre 5% e 99%
-    if (signals.length === 0) {
+    // 6. Detecção de entrada Inconclusiva ("unknown" — estilo Cybersecurity Reach)
+    // Ex.: telefone isolado sem contexto ou frase curta casual sem links/sinais de golpe
+    const isStandalonePhone = /^\+?[\d\s().-]{7,20}$/.test(text);
+    const hasProfileCheck = Object.values(profileFlags).some(Boolean);
+    const hasConcreteEntities = extractedHosts.length > 0 || Boolean(handleMatch) || /000201[0-9a-zA-Z]{20,}/i.test(text);
+    const isInconclusive =
+      signals.length === 0 &&
+      !hasProfileCheck &&
+      (isStandalonePhone || !hasConcreteEntities);
+
+    // Normaliza Score e define um dos 4 níveis claros: high, warn, safe, unknown
+    let level = 'safe';
+    let levelLabel = 'BAIXO RISCO';
+    let headline = 'Sem sinais fortes de golpe';
+    let subheadline = 'Não encontramos armadilhas óbvias neste link, mas sempre confira antes de informar senhas ou fazer pagamentos.';
+
+    if (isInconclusive) {
+      score = 0;
+      level = 'unknown';
+      levelLabel = 'INCONCLUSIVO';
+      headline = 'Não dá para ter certeza';
+      subheadline = isStandalonePhone
+        ? 'Apenas um número de telefone solto não permite confirmar se é golpe. Cole a mensagem completa ou explique o que a pessoa pediu.'
+        : 'Essa mensagem não tem contexto suficiente para confirmar ou descartar um golpe. Cole a conversa inteira, quem enviou e se há algum link.';
+      if (isStandalonePhone) {
+        entities.push({ type: 'Telefone informado', value: text });
+      }
+    } else if (signals.length === 0) {
       score = 8;
       signals.push({
         severity: 'safe',
         title: 'Nenhum padrão explícito de golpe ou arquivo malicioso detectado',
-        detail: 'Não encontramos links falsos conhecidos nem gatilhos clássicos de engenharia social neste trecho, mas mantenha sempre a cautela ao transferir valores.'
+        detail: 'Não encontramos links falsos conhecidos nem gatilhos clássicos de engenharia social neste endereço.'
       });
     } else if (signals.every((s) => s.severity === 'safe')) {
-      score = 5;
+      score = 6;
     } else {
-      score = Math.min(99, Math.max(18, score));
+      score = Math.min(99, Math.max(20, score));
     }
 
-    // Determina Nível de Risco
-    let level = 'safe';
-    let levelLabel = 'BAIXO RISCO';
-    let headline = 'Aparentemente seguro, mas mantenha os cuidados básicos.';
-    let subheadline = 'Não identificamos armadilhas diretas, porém sempre confira o destinatário antes de pagar.';
-
-    if (score >= 60) {
-      level = 'high';
-      levelLabel = 'ALTO RISCO • PROVÁVEL GOLPE!';
-      headline = 'Perigo! Forte indício de golpe ou arquivo malicioso.';
-      subheadline = 'Pare agora: não clique em links, não baixe arquivos e não faça nenhum PIX ou transferência.';
-    } else if (score >= 25) {
-      level = 'warn';
-      levelLabel = 'ATENÇÃO • SINAIS SUSPEITOS';
-      headline = 'Cuidado! Encontramos elementos suspeitos que exigem verificação.';
-      subheadline = 'Confirme a veracidade por um canal oficial independente antes de prosseguir.';
+    if (level !== 'unknown') {
+      if (score >= 60) {
+        level = 'high';
+        levelLabel = 'ALTO RISCO';
+        headline = 'Provável golpe';
+        subheadline = 'Esta mensagem ou link apresenta sinais fortes de golpe ou vírus. Não clique, não informe dados e não faça transferências.';
+      } else if (score >= 25) {
+        level = 'warn';
+        levelLabel = 'RISCO MÉDIO';
+        headline = 'Tenha cuidado';
+        subheadline = 'Encontramos sinais suspeitos que merecem atenção. Confirme por um canal oficial antes de prosseguir.';
+      }
     }
 
     const threatCategory =
-      detectedCategories.size > 0
+      level === 'unknown'
+        ? null
+        : detectedCategories.size > 0
         ? Array.from(detectedCategories).slice(0, 2).join(' • ')
         : score >= 25
         ? 'Alerta de Segurança'
-        : 'Verificação Preventiva';
+        : 'Sem ameaça aparente';
 
-    const tips = buildPersonalizedTips(score, Array.from(detectedCategories), rawUrls.length > 0, channel);
-    const localAiVerdict = buildContextualAiNarrative(score, threatCategory, signals, channel, entities);
+    const tips =
+      level === 'unknown'
+        ? [
+            {
+              title: 'Cole a mensagem completa ou envie um print',
+              desc: 'Inclua quem entrou em contato, o que pediu (PIX, código, dados) e qualquer link enviado para uma análise precisa.'
+            },
+            {
+              title: 'Na dúvida, confirme por outro canal',
+              desc: 'Se alguém pediu dinheiro ou dados por um número desconhecido, ligue para o número oficial ou antigo antes de responder.'
+            }
+          ]
+        : buildPersonalizedTips(score, Array.from(detectedCategories), rawUrls.length > 0, channel);
+
+    const localAiVerdict =
+      level === 'unknown'
+        ? 'Não há informações suficientes nesta entrada para classificar como golpe ou seguro. Golpes dependem do contexto (quem enviou, se há urgência, pedido de pagamento ou link). Envie a conversa completa ou um print.'
+        : buildContextualAiNarrative(score, threatCategory || 'Verificação', signals, channel, entities);
 
     return {
       score,
@@ -887,9 +1182,11 @@
       subheadline,
       signals,
       entities,
+      extractedHosts,
+      evidenceChecks,
       tips,
       aiVerdict: localAiVerdict,
-      aiEngineName: 'IA Contextual Embarcada (Escudo Neural)'
+      aiEngineName: 'Escudo Neural (Regras + Heurística)'
     };
   }
 
@@ -1129,13 +1426,15 @@
 
         if (res.ok) {
           const data = await res.json();
-          if (data && data.aiVerdict) {
+          if (data && (data.aiVerdict || (Array.isArray(data.evidenceChecks) && data.evidenceChecks.length > 0))) {
             return {
-              aiVerdict: data.aiVerdict,
+              riskLevel: data.riskLevel || null,
+              aiVerdict: data.aiVerdict || null,
               aiScore: typeof data.riskScore === 'number' ? data.riskScore : null,
               threatCategory: data.threatCategory || null,
               headline: data.headline || null,
               signals: Array.isArray(data.signals) ? data.signals : [],
+              evidenceChecks: Array.isArray(data.evidenceChecks) ? data.evidenceChecks : [],
               extraTip: data.extraTip || null,
               tips: Array.isArray(data.tips) ? data.tips : [],
               engineName: data.engine || 'Cloudflare Workers AI'
@@ -1217,6 +1516,141 @@ Responda ESTRITAMENTE em JSON válido com as chaves:
   }
 
   // ==========================================================================
+  // VERIFICAÇÕES TÉCNICAS AO VIVO DE LINK (DNS via DoH + IDADE RDAP)
+  // ==========================================================================
+  function getRegistrableDomain(hostname) {
+    const parts = hostname.toLowerCase().replace(/^www\./, '').split('.');
+    if (parts.length <= 2) return parts.join('.');
+    const multiPartTlds = ['com.br', 'gov.br', 'org.br', 'net.br', 'edu.br', 'co.uk', 'com.ar', 'com.mx'];
+    const lastTwo = parts.slice(-2).join('.');
+    if (multiPartTlds.includes(lastTwo) && parts.length >= 3) {
+      return parts.slice(-3).join('.');
+    }
+    return lastTwo;
+  }
+
+  async function runClientLiveUrlChecks(hostname) {
+    const checks = [];
+    let extraScore = 0;
+    const extraSignals = [];
+    const rootDomain = getRegistrableDomain(hostname);
+
+    const fetchWithTimeout = async (url, options = {}, ms = 3500) => {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), ms);
+      try {
+        return await fetch(url, { ...options, signal: ctrl.signal });
+      } finally {
+        clearTimeout(t);
+      }
+    };
+
+    // 1. Consulta DNS ao vivo via Cloudflare DoH (suporta CORS no navegador)
+    const dnsTask = (async () => {
+      try {
+        const res = await fetchWithTimeout(
+          `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(hostname)}&type=A`,
+          { headers: { Accept: 'application/dns-json' } },
+          3500
+        );
+        if (!res.ok) throw new Error('DoH status');
+        const data = await res.json();
+        const ips = (data.Answer || []).filter((a) => a.type === 1).map((a) => a.data);
+        if (data.Status === 3 || ips.length === 0) {
+          checks.push({
+            id: 'dns-hosting',
+            label: 'DNS e Hospedagem',
+            status: 'warn',
+            detail: `O domínio "${hostname}" não possui registro DNS ativo no momento (NXDOMAIN ou fora do ar).`,
+            edu: 'Sites de golpe frequentemente saem do ar rápido ou são derrubados poucas horas depois.'
+          });
+        } else {
+          checks.push({
+            id: 'dns-hosting',
+            label: 'DNS e Hospedagem',
+            status: 'pass',
+            detail: `Domínio ativo resolvendo para IP ${ips[0]}${ips.length > 1 ? ` (+${ips.length - 1})` : ''}.`,
+            edu: 'Confirma que o endereço está registrado e aponta para um servidor real na internet.'
+          });
+        }
+      } catch (_) {
+        checks.push({
+          id: 'dns-hosting',
+          label: 'DNS e Hospedagem',
+          status: 'info',
+          detail: 'Consulta DNS ao vivo indisponível neste dispositivo/rede.',
+          edu: 'Verifica se o servidor do site está ativo na internet.'
+        });
+      }
+    })();
+
+    // 2. Consulta Idade do Domínio via RDAP público (Registro.br para .br, rdap.org para globais)
+    const rdapTask = (async () => {
+      try {
+        const rdapUrl = rootDomain.endsWith('.br')
+          ? `https://rdap.registro.br/domain/${encodeURIComponent(rootDomain)}`
+          : `https://rdap.org/domain/${encodeURIComponent(rootDomain)}`;
+        const res = await fetchWithTimeout(rdapUrl, { headers: { Accept: 'application/rdap+json, application/json' } }, 3800);
+        if (!res.ok) throw new Error('RDAP status');
+        const rdap = await res.json();
+        const events = Array.isArray(rdap.events) ? rdap.events : [];
+        const regEvent = events.find((e) => e.eventAction === 'registration');
+        if (regEvent && regEvent.eventDate) {
+          const created = new Date(regEvent.eventDate);
+          const ageDays = Math.max(0, Math.floor((Date.now() - created.getTime()) / (1000 * 60 * 60 * 24)));
+          const createdBr = created.toLocaleDateString('pt-BR');
+          if (ageDays < 90) {
+            extraScore += 36;
+            extraSignals.push({
+              severity: 'danger',
+              title: `Domínio recém-criado (${ageDays} dias — criado em ${createdBr})`,
+              detail: `Sites registrados há menos de 3 meses (${rootDomain}) são o principal indício de páginas temporárias criadas para aplicar golpes.`
+            });
+            checks.push({
+              id: 'domain-age',
+              label: 'Idade do domínio',
+              status: 'fail',
+              detail: `Criado há apenas ${ageDays} dias (${createdBr}) — domínio muito recente!`,
+              edu: 'Golpistas registram domínios novos toda semana; empresas legítimas costumam ter domínios antigos.'
+            });
+          } else if (ageDays < 365) {
+            extraScore += 12;
+            checks.push({
+              id: 'domain-age',
+              label: 'Idade do domínio',
+              status: 'warn',
+              detail: `Registrado há ${Math.floor(ageDays / 30)} meses (em ${createdBr}).`,
+              edu: 'Domínios com menos de 1 ano merecem atenção extra antes de compras ou cadastros.'
+            });
+          } else {
+            const years = Math.floor(ageDays / 365);
+            checks.push({
+              id: 'domain-age',
+              label: 'Idade do domínio',
+              status: 'pass',
+              detail: `Domínio antigo: registrado há ${years} ano${years > 1 ? 's' : ''} (em ${createdBr}).`,
+              edu: 'Domínios ativos há anos têm menor probabilidade de serem sites descartáveis.'
+            });
+          }
+        } else {
+          throw new Error('No registration event');
+        }
+      } catch (_) {
+        checks.push({
+          id: 'domain-age',
+          label: 'Idade do domínio',
+          status: 'info',
+          detail: `Não foi possível consultar a data de registro de "${rootDomain}" diretamente do navegador.`,
+          edu: 'Domínios recém-criados (< 90 dias) são fortemente associados a phishing.'
+        });
+      }
+    })();
+
+    await Promise.all([dnsTask, rdapTask]);
+    return { checks, extraScore, extraSignals };
+  }
+
+  // ==========================================================================
   // ORQUESTRADOR DE ANÁLISE E RENDERIZAÇÃO NA INTERFACE
   // ==========================================================================
   async function runFullAnalysis() {
@@ -1237,12 +1671,11 @@ Responda ESTRITAMENTE em JSON válido com as chaves:
     els.loadingState.classList.remove('hidden');
     els.loadingStepText.textContent = hasPrint
       ? 'Lendo texto do print (OCR)...'
-      : 'Analisando sinais de golpe, vírus e IA...';
+      : 'Analisando sinais de golpe, links e IA...';
 
-    // Rola suavemente para o resultado
     els.secResults.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-    // Se houver print anexado, extrai o texto via OCR no navegador (cacheado por print)
+    // OCR no navegador se houver print anexado
     let ocrText = '';
     if (hasPrint) {
       if (state.attachedPrint.ocrText !== null) {
@@ -1267,11 +1700,11 @@ Responda ESTRITAMENTE em JSON válido com as chaves:
       }
     }
 
-    els.loadingStepText.textContent = 'Verificando padrões de golpe, links e consultando IA...';
+    els.loadingStepText.textContent = 'Executando verificações técnicas de domínio e IA...';
 
     const combinedText = [typedText, ocrText].filter(Boolean).join('\n\n').trim();
 
-    // Executa análise heurística imediata sobre texto digitado + texto lido do print
+    // Camada 1: Heurística + Typosquatting + Sinais Locais
     const result = analyzeHeuristics(combinedText, state.category, state.channel, profileFlags);
 
     if (hasPrint) {
@@ -1288,62 +1721,103 @@ Responda ESTRITAMENTE em JSON válido com as chaves:
       }
     }
 
-    // Consulta opcional de IA externa (enviando texto + imagem base64 se houver print)
+    // Camada 2 (em paralelo): Verificações ao vivo de URL (DNS + RDAP) + IA Externa / Cloudflare Edge
+    const primaryHost = result.extractedHosts && result.extractedHosts[0] ? result.extractedHosts[0].hostname : null;
     const imagePayload = hasPrint
       ? { base64: state.attachedPrint.base64, mimeType: state.attachedPrint.mimeType }
       : null;
 
-    const [aiResponse] = await Promise.all([
+    const [liveUrlRes, aiResponse] = await Promise.all([
+      primaryHost ? runClientLiveUrlChecks(primaryHost) : Promise.resolve(null),
       queryExternalAI(combinedText, state.category, state.channel, result, imagePayload),
-      new Promise((resolve) => setTimeout(resolve, hasPrint ? 200 : 450))
+      new Promise((resolve) => setTimeout(resolve, hasPrint ? 200 : 350))
     ]);
 
-    if (aiResponse) {
-      // IA (Gemini / Cloudflare AI) atua como resultado principal, mantendo segurança máxima com as regras locais
-      result.aiVerdict = aiResponse.aiVerdict;
-      result.aiEngineName = aiResponse.engineName;
-
-      if (aiResponse.aiScore !== null) {
-        result.score = Math.min(99, Math.max(5, Math.round(Math.max(aiResponse.aiScore, result.score))));
+    // Mescla verificações ao vivo do navegador (DNS + Idade RDAP)
+    if (liveUrlRes) {
+      result.evidenceChecks.push(...liveUrlRes.checks);
+      if (liveUrlRes.extraSignals.length > 0) {
+        result.signals.unshift(...liveUrlRes.extraSignals);
+      }
+      if (liveUrlRes.extraScore > 0 && result.level !== 'unknown') {
+        result.score = Math.min(99, result.score + liveUrlRes.extraScore);
         if (result.score >= 60) {
           result.level = 'high';
-          result.levelLabel = 'ALTO RISCO • PROVÁVEL GOLPE!';
-          result.headline = aiResponse.headline || 'Perigo! Forte indício de golpe ou arquivo malicioso.';
-          result.subheadline = 'Pare agora: não clique em links, não informe dados e não faça transferências.';
-        } else if (result.score >= 25) {
+          result.levelLabel = 'ALTO RISCO';
+          result.headline = 'Provável golpe';
+        } else if (result.score >= 25 && result.level === 'safe') {
           result.level = 'warn';
-          result.levelLabel = 'ATENÇÃO • SINAIS SUSPEITOS';
-          result.headline = aiResponse.headline || 'Cuidado! Encontramos sinais suspeitos.';
-          result.subheadline = 'Confirme em um canal oficial independente antes de prosseguir.';
-        } else {
-          result.level = 'safe';
-          result.levelLabel = 'BAIXO RISCO';
-          result.headline = aiResponse.headline || 'Aparentemente seguro, mas mantenha os cuidados básicos.';
+          result.levelLabel = 'RISCO MÉDIO';
+          result.headline = 'Tenha cuidado';
         }
       }
+    }
 
-      if (aiResponse.threatCategory) {
-        result.threatCategory = aiResponse.threatCategory;
+    // Mescla verificações da Cloudflare Edge + Parecer Principal da IA (Gemini / Workers AI)
+    if (aiResponse) {
+      if (Array.isArray(aiResponse.evidenceChecks) && aiResponse.evidenceChecks.length > 0) {
+        aiResponse.evidenceChecks.forEach((edgeChk) => {
+          const idx = result.evidenceChecks.findIndex((c) => c.id === edgeChk.id);
+          if (idx >= 0) {
+            if (result.evidenceChecks[idx].status === 'info' || edgeChk.status !== 'info') {
+              result.evidenceChecks[idx] = edgeChk;
+            }
+          } else {
+            result.evidenceChecks.push(edgeChk);
+          }
+        });
       }
 
-      if (aiResponse.signals && aiResponse.signals.length > 0) {
-        const cleanedAiSignals = aiResponse.signals
-          .filter((s) => s && s.title)
-          .map((s) => ({
-            severity: ['danger', 'warning', 'safe'].includes(s.severity) ? s.severity : 'warning',
-            title: s.title,
-            detail: s.detail || ''
-          }));
-        // Remove mensagem genérica "nenhum padrão detectado" quando a IA encontra sinais reais
-        const keptLocal = result.signals.filter((s) => s.severity !== 'safe' || result.score < 25);
-        result.signals = [...cleanedAiSignals, ...keptLocal].slice(0, 6);
-      }
+      if (aiResponse.aiVerdict) {
+        result.aiVerdict = aiResponse.aiVerdict;
+        result.aiEngineName = aiResponse.engineName;
 
-      if (aiResponse.tips && aiResponse.tips.length > 0) {
-        result.tips = aiResponse.tips.filter((t) => t && t.title).slice(0, 3);
-      } else if (aiResponse.extraTip && aiResponse.extraTip.title) {
-        result.tips.unshift(aiResponse.extraTip);
-        result.tips = result.tips.slice(0, 3);
+        if (aiResponse.riskLevel === 'unknown' && result.score < 20) {
+          result.level = 'unknown';
+          result.levelLabel = 'INCONCLUSIVO';
+          result.headline = aiResponse.headline || 'Não dá para ter certeza';
+          result.threatCategory = null;
+        } else if (aiResponse.aiScore !== null) {
+          result.score = Math.min(99, Math.max(5, Math.round(Math.max(aiResponse.aiScore, result.score))));
+          if (result.score >= 60) {
+            result.level = 'high';
+            result.levelLabel = 'ALTO RISCO';
+            result.headline = aiResponse.headline || 'Provável golpe';
+            result.subheadline = 'Esta mensagem ou link apresenta sinais fortes de golpe ou vírus. Não clique nem faça transferências.';
+          } else if (result.score >= 25) {
+            result.level = 'warn';
+            result.levelLabel = 'RISCO MÉDIO';
+            result.headline = aiResponse.headline || 'Tenha cuidado';
+            result.subheadline = 'Encontramos sinais suspeitos que merecem atenção. Confirme por um canal oficial.';
+          } else {
+            result.level = 'safe';
+            result.levelLabel = 'BAIXO RISCO';
+            result.headline = aiResponse.headline || 'Sem sinais fortes de golpe';
+          }
+        }
+
+        if (aiResponse.threatCategory) {
+          result.threatCategory = aiResponse.threatCategory;
+        }
+
+        if (aiResponse.signals && aiResponse.signals.length > 0) {
+          const cleanedAiSignals = aiResponse.signals
+            .filter((s) => s && s.title)
+            .map((s) => ({
+              severity: ['danger', 'warning', 'safe'].includes(s.severity) ? s.severity : 'warning',
+              title: s.title,
+              detail: s.detail || ''
+            }));
+          const keptLocal = result.signals.filter((s) => s.severity !== 'safe' || result.score < 25);
+          result.signals = [...cleanedAiSignals, ...keptLocal].slice(0, 6);
+        }
+
+        if (aiResponse.tips && aiResponse.tips.length > 0) {
+          result.tips = aiResponse.tips.filter((t) => t && t.title).slice(0, 3);
+        } else if (aiResponse.extraTip && aiResponse.extraTip.title) {
+          result.tips.unshift(aiResponse.extraTip);
+          result.tips = result.tips.slice(0, 3);
+        }
       }
     } else if (hasPrint && ocrText) {
       result.aiEngineName = 'OCR Local + Escudo Neural';
@@ -1360,67 +1834,29 @@ Responda ESTRITAMENTE em JSON válido com as chaves:
   function renderResult(r) {
     els.resultContent.classList.remove('hidden');
 
-    // 1. Atualiza Banner de Risco e Gauge Circular
+    // 1. Atualiza Verdict Banner (4 níveis + Medidor de 3 segmentos)
     els.riskBanner.className = `risk-banner risk-${r.level}`;
-    els.riskPercent.textContent = `${r.score}%`;
     els.riskLevelBadge.textContent = r.levelLabel;
-    els.threatCategoryBadge.textContent = r.threatCategory;
     els.resultHeadline.textContent = r.headline;
     els.resultSubheadline.textContent = r.subheadline;
 
-    const circumference = 314.16;
-    const offset = circumference - (r.score / 100) * circumference;
-    els.gaugeProgress.style.strokeDashoffset = `${offset}`;
-
-    // 2. Parecer da IA
-    els.aiEngineBadge.textContent = r.aiEngineName;
-    els.aiVerdictText.textContent = r.aiVerdict;
-
-    // 3. Elementos Técnicos Extraídos (Links, Arquivos, @perfis)
-    if (r.entities && r.entities.length > 0) {
-      els.extractedEntitiesBox.classList.remove('hidden');
-      els.entitiesList.innerHTML = '';
-      r.entities.forEach((ent) => {
-        const div = document.createElement('div');
-        div.className = 'entity-item';
-        const spanType = document.createElement('strong');
-        spanType.textContent = ent.type + ':';
-        const codeVal = document.createElement('code');
-        codeVal.textContent = ent.value;
-        div.appendChild(spanType);
-        div.appendChild(codeVal);
-        els.entitiesList.appendChild(div);
-      });
+    if (r.level === 'unknown') {
+      els.riskMeter.classList.add('hidden');
+      els.riskPercentPill.classList.add('hidden');
+      els.threatCategoryWrap.classList.add('hidden');
     } else {
-      els.extractedEntitiesBox.classList.add('hidden');
+      els.riskMeter.classList.remove('hidden');
+      els.riskPercentPill.classList.remove('hidden');
+      els.riskPercentPill.textContent = `${r.score}% risco`;
+      if (r.threatCategory) {
+        els.threatCategoryWrap.classList.remove('hidden');
+        els.threatCategoryBadge.textContent = r.threatCategory;
+      } else {
+        els.threatCategoryWrap.classList.add('hidden');
+      }
     }
 
-    // 4. Lista de Sinais e Evidências
-    els.signalsList.innerHTML = '';
-    r.signals.forEach((sig) => {
-      const li = document.createElement('li');
-      li.className = `signal-item signal-${sig.severity}`;
-      const iconMap = { danger: '🚨', warning: '⚠️', safe: '✅' };
-
-      const iconSpan = document.createElement('span');
-      iconSpan.className = 'signal-icon';
-      iconSpan.textContent = iconMap[sig.severity] || '⚠️';
-
-      const textDiv = document.createElement('div');
-      textDiv.className = 'signal-text';
-      const strong = document.createElement('strong');
-      strong.textContent = sig.title;
-      const desc = document.createElement('span');
-      desc.textContent = sig.detail;
-
-      textDiv.appendChild(strong);
-      textDiv.appendChild(desc);
-      li.appendChild(iconSpan);
-      li.appendChild(textDiv);
-      els.signalsList.appendChild(li);
-    });
-
-    // 5. Dicas Personalizadas de Prevenção
+    // 2. O que fazer agora (PRIMEIRO — prioridade máxima para quem está em dúvida)
     els.preventionTipsList.innerHTML = '';
     r.tips.forEach((tip, index) => {
       const card = document.createElement('div');
@@ -1443,6 +1879,120 @@ Responda ESTRITAMENTE em JSON válido com as chaves:
       card.appendChild(body);
       els.preventionTipsList.appendChild(card);
     });
+
+    // 3. Por que achamos isso (oculto se vazio/inconclusivo)
+    if (r.signals && r.signals.length > 0 && r.level !== 'unknown') {
+      els.signalsSection.classList.remove('hidden');
+      els.signalsList.innerHTML = '';
+      r.signals.forEach((sig) => {
+        const li = document.createElement('li');
+        li.className = `signal-item signal-${sig.severity}`;
+        const iconMap = { danger: '🚨', warning: '⚠️', safe: '✅' };
+
+        const iconSpan = document.createElement('span');
+        iconSpan.className = 'signal-icon';
+        iconSpan.textContent = iconMap[sig.severity] || '⚠️';
+
+        const textDiv = document.createElement('div');
+        textDiv.className = 'signal-text';
+        const strong = document.createElement('strong');
+        strong.textContent = sig.title;
+        const desc = document.createElement('span');
+        desc.textContent = sig.detail;
+
+        textDiv.appendChild(strong);
+        textDiv.appendChild(desc);
+        li.appendChild(iconSpan);
+        li.appendChild(textDiv);
+        els.signalsList.appendChild(li);
+      });
+    } else {
+      els.signalsSection.classList.add('hidden');
+    }
+
+    // 4. Painel expansível "Verificações do link (X OK · Y atenção)"
+    if (r.evidenceChecks && r.evidenceChecks.length > 0) {
+      els.linkChecksAccordion.classList.remove('hidden');
+      const okCount = r.evidenceChecks.filter((c) => c.status === 'pass').length;
+      const alertCount = r.evidenceChecks.filter((c) => c.status === 'warn' || c.status === 'fail').length;
+      els.linkChecksCount.textContent = `${okCount} OK · ${alertCount} ${alertCount === 1 ? 'atenção' : 'atenções'}`;
+      // Abre automaticamente se houver falhas graves, mantém compacto se tudo OK
+      els.linkChecksAccordion.open = alertCount > 0;
+
+      els.linkChecksList.innerHTML = '';
+      const statusMeta = {
+        pass: { icon: '✅', tag: 'OK' },
+        warn: { icon: '⚠️', tag: 'Atenção' },
+        fail: { icon: '🚨', tag: 'Perigo' },
+        info: { icon: 'ℹ️', tag: 'Info' }
+      };
+
+      r.evidenceChecks.forEach((chk) => {
+        const meta = statusMeta[chk.status] || statusMeta.info;
+        const row = document.createElement('div');
+        row.className = `check-row status-${chk.status}`;
+
+        const badge = document.createElement('span');
+        badge.className = 'check-badge';
+        badge.textContent = meta.icon;
+
+        const body = document.createElement('div');
+        body.className = 'check-body';
+
+        const titleLine = document.createElement('div');
+        titleLine.className = 'check-title-line';
+        const strong = document.createElement('strong');
+        strong.textContent = chk.label;
+        const tag = document.createElement('span');
+        tag.className = 'check-status-tag';
+        tag.textContent = meta.tag;
+        titleLine.appendChild(strong);
+        titleLine.appendChild(tag);
+
+        const detail = document.createElement('span');
+        detail.className = 'check-detail';
+        detail.textContent = chk.detail;
+
+        body.appendChild(titleLine);
+        body.appendChild(detail);
+
+        if (chk.edu) {
+          const edu = document.createElement('span');
+          edu.className = 'check-edu';
+          edu.textContent = chk.edu;
+          body.appendChild(edu);
+        }
+
+        row.appendChild(badge);
+        row.appendChild(body);
+        els.linkChecksList.appendChild(row);
+      });
+    } else {
+      els.linkChecksAccordion.classList.add('hidden');
+    }
+
+    // 5. Resumo da IA
+    els.aiEngineBadge.textContent = r.aiEngineName;
+    els.aiVerdictText.textContent = r.aiVerdict;
+
+    // 6. Itens analisados (OCR, Links, PIX)
+    if (r.entities && r.entities.length > 0) {
+      els.extractedEntitiesBox.classList.remove('hidden');
+      els.entitiesList.innerHTML = '';
+      r.entities.forEach((ent) => {
+        const div = document.createElement('div');
+        div.className = 'entity-item';
+        const spanType = document.createElement('strong');
+        spanType.textContent = ent.type + ':';
+        const codeVal = document.createElement('code');
+        codeVal.textContent = ent.value;
+        div.appendChild(spanType);
+        div.appendChild(codeVal);
+        els.entitiesList.appendChild(div);
+      });
+    } else {
+      els.extractedEntitiesBox.classList.add('hidden');
+    }
   }
 
   // --- Histórico Local ---

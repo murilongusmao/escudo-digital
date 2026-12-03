@@ -168,8 +168,10 @@
         <textarea
           id="scamInput"
           rows="4"
-          placeholder="Cole um link, conversa, @perfil ou toque em 'Print' para analisar uma imagem..."
+          maxlength="4000"
+          placeholder="Cole um link, conversa, telefone com contexto, @perfil ou toque em 'Print'..."
         ></textarea>
+        <div id="charCounter" class="char-counter hidden">0 / 4000</div>
       </div>
 
       <!-- Primary Action Button -->
@@ -209,31 +211,74 @@
       <!-- Result Content -->
       <div id="resultContent" class="result-content hidden">
         <div class="result-top-bar">
-          <span class="result-top-label">Diagnóstico</span>
+          <span class="result-top-label">Nossa Avaliação</span>
           <button type="button" id="btnNewCheck" class="btn-small btn-ghost">↻ Nova verificação</button>
         </div>
 
-        <!-- Risk Score Banner -->
+        <!-- Risk Verdict Banner (4 levels: high, warn, safe, unknown + 3-segment meter) -->
         <div id="riskBanner" class="risk-banner risk-high">
-          <div class="risk-score-circle">
-            <svg viewBox="0 0 120 120" class="gauge-svg">
-              <circle class="gauge-bg" cx="60" cy="60" r="50" />
-              <circle id="gaugeProgress" class="gauge-fill" cx="60" cy="60" r="50" stroke-dasharray="314.16" stroke-dashoffset="314.16" />
-            </svg>
-            <div class="gauge-number">
-              <span id="riskPercent">0%</span>
-              <small>RISCO</small>
-            </div>
+          <div class="verdict-top-row">
+            <span id="riskLevelBadge" class="risk-badge">ALTO RISCO</span>
+            <span id="riskPercentPill" class="risk-percent-pill">99% risco</span>
           </div>
 
-          <div class="risk-summary-text">
-            <div class="risk-badges-row">
-              <span id="riskLevelBadge" class="risk-badge">ALTO RISCO</span>
-              <span id="threatCategoryBadge" class="category-badge">Phishing</span>
-            </div>
-            <h3 id="resultHeadline">Perigo! Forte indício de golpe.</h3>
-            <p id="resultSubheadline">Não clique em links e não faça transferências.</p>
+          <h3 id="resultHeadline" class="verdict-headline">Provável golpe</h3>
+
+          <!-- 3-Segment Visual Risk Meter -->
+          <div id="riskMeter" class="risk-meter" aria-hidden="true">
+            <span class="meter-seg"></span>
+            <span class="meter-seg"></span>
+            <span class="meter-seg"></span>
           </div>
+
+          <div id="threatCategoryWrap" class="threat-cat-row">
+            <span class="threat-cat-label">PARECE SER:</span>
+            <span id="threatCategoryBadge" class="category-badge">Phishing</span>
+          </div>
+
+          <p id="resultSubheadline" class="verdict-summary">Esta mensagem apresenta fortes sinais de golpe.</p>
+        </div>
+
+        <!-- 1. Action Box FIRST: What To Do Now -->
+        <div class="prevention-section" id="preventionSection">
+          <h4>🛡️ O que fazer agora</h4>
+          <div id="preventionTipsList" class="prevention-grid"></div>
+        </div>
+
+        <!-- 2. Explanation List: Why We Think So -->
+        <div class="signals-section" id="signalsSection">
+          <h4>🚩 Por que achamos isso</h4>
+          <ul id="signalsList" class="signals-list"></ul>
+        </div>
+
+        <!-- 3. Expandable Technical Link Checks (Only shown when URLs exist) -->
+        <details id="linkChecksAccordion" class="link-checks-accordion hidden">
+          <summary class="link-checks-summary">
+            <div class="lc-summary-left">
+              <strong>🔎 Verificações do link</strong>
+              <span id="linkChecksCount" class="lc-counts">0 OK · 0 atenção</span>
+            </div>
+            <span class="lc-chevron">▾</span>
+          </summary>
+          <div id="linkChecksList" class="link-checks-list"></div>
+        </details>
+
+        <!-- 4. AI Verdict -->
+        <div class="ai-verdict-box" id="aiVerdictBox">
+          <div class="ai-verdict-header">
+            <div class="ai-title">
+              <span>✨</span>
+              <strong>Resumo da IA</strong>
+            </div>
+            <span id="aiEngineBadge" class="ai-engine-tag">IA Ativa</span>
+          </div>
+          <p id="aiVerdictText" class="ai-verdict-body"></p>
+        </div>
+
+        <!-- Extracted Entities (OCR / URLs / PIX) -->
+        <div id="extractedEntitiesBox" class="entities-box hidden">
+          <h4>📄 Itens analisados</h4>
+          <div id="entitiesList" class="entities-list"></div>
         </div>
 
         <!-- Share / Copy Buttons -->
@@ -253,40 +298,15 @@
           </button>
         </div>
 
-        <!-- AI Verdict -->
-        <div class="ai-verdict-box" id="aiVerdictBox">
-          <div class="ai-verdict-header">
-            <div class="ai-title">
-              <span>✨</span>
-              <strong>Resumo da IA</strong>
-            </div>
-            <span id="aiEngineBadge" class="ai-engine-tag">IA Ativa</span>
-          </div>
-          <p id="aiVerdictText" class="ai-verdict-body"></p>
-        </div>
-
-        <!-- Extracted Entities (Only shown if links/files/@ found) -->
-        <div id="extractedEntitiesBox" class="entities-box hidden">
-          <h4>🔎 Itens analisados</h4>
-          <div id="entitiesList" class="entities-list"></div>
-        </div>
-
-        <!-- Signals Found -->
-        <div class="signals-section">
-          <h4>🚩 O que encontramos</h4>
-          <ul id="signalsList" class="signals-list"></ul>
-        </div>
-
-        <!-- Concise Personalized Prevention Tips -->
-        <div class="prevention-section">
-          <h4>🛡️ O que fazer agora</h4>
-          <div id="preventionTipsList" class="prevention-grid"></div>
-        </div>
-
         <!-- Link to Full Emergency & Tips Page -->
         <a href="./dicas.html#emergencia" class="emergency-link-btn">
           <span>🚨 Já clicou ou fez o PIX? Ver protocolo de emergência →</span>
         </a>
+
+        <!-- Honest Safety Disclaimer -->
+        <p class="result-disclaimer">
+          Esta é uma análise automatizada, não uma garantia absoluta. Se algo parecer estranho ou houver pressa para pagar, pare e confirme por um canal oficial.
+        </p>
       </div>
     </section>
 
